@@ -5,7 +5,7 @@ services:
     name: tg-digest
     runtime: python
     plan: free
-    region: singapore
+    region: oregon   # US: Gemini rejects requests from some server IPs elsewhere (e.g. Render Singapore)
     buildCommand: pip install -r requirements.txt
     startCommand: python server.py
     healthCheckPath: /healthz

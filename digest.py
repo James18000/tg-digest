@@ -183,6 +183,9 @@ async def summarize(ai: genai.Client, model: str, blocks: list[tuple[str, str]],
 def explain_gemini_error(e: genai_errors.APIError) -> str:
     if e.code == 429:
         return "The shared Gemini free quota is used up for now. It will be retried later."
+    if "location is not supported" in str(e).lower():
+        return ("Gemini doesn't accept requests from this server's location "
+                "(site owner: host the server in a US region such as Render Oregon).")
     if e.code in (400, 403) and "key" in str(e).lower():
         return "The site's Gemini API key is invalid (site owner: check GEMINI_API_KEY)."
     return f"Gemini error {e.code}: {e.message or e}"

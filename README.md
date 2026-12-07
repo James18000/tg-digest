@@ -52,10 +52,11 @@ You need four free accounts. It takes about 20 minutes.
    → API development tools → create an app (any name; platform: Web) → note **api_id** and **api_hash**.
 2. **Gemini API key**: open [Google AI Studio](https://aistudio.google.com/apikey) → Create API key.
    The free tier needs no card. Its limits are per project and shown in AI Studio.
-3. **Database**: create a free [Neon](https://neon.com) project (pick the region closest to you, e.g. Singapore)
+3. **Database**: create a free [Neon](https://neon.com) project (any region; Singapore is fine)
    → Connect → copy the **connection string** (`postgresql://…`).
 4. **Hosting**: sign in to [Render](https://render.com) with GitHub → **New → Blueprint** → choose this repository.
-   Render reads `render.yaml` and asks for `TG_API_ID`, `TG_API_HASH`, `GEMINI_API_KEY` and `DATABASE_URL`.
+   Render reads `render.yaml` (which puts the server in **Oregon, US**: Gemini rejects requests from some
+   other server locations, such as Render Singapore) and asks for `TG_API_ID`, `TG_API_HASH`, `GEMINI_API_KEY` and `DATABASE_URL`.
    `SECRET_KEY` is generated for you. **Never change it later**: it decrypts the stored logins.
    After deploying, your site is at an address like `https://tg-digest-xxxx.onrender.com`.
 5. **Keep it awake**: in this GitHub repository → Settings → Secrets and variables → Actions → **Variables**
