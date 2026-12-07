@@ -480,6 +480,7 @@ class App:
             "enabled": cfg["enabled"],
             "daily_time": cfg["daily_time"],
             "timezone": cfg["timezone"],
+            "summary_language": cfg.get("summary_language", "English"),
             "next_run": iso(nd) if nd else None,
             "last_success": u.get("last_success"),
             "last_result": u.get("last_result"),
@@ -639,6 +640,7 @@ async def status(request):
         user, p = await A.store.get_user(finished.user_id), None
     engines = A.engines()
     resp = ok(site={"telegram": A.telegram_ready, "ai": bool(engines), "model": engines[0][1] if engines else None,
+                    "languages": digest.LANGUAGES,
                     "ai_note": A.ai_note()},
               user=A.user_view(user) if user else None,
               login=p.view() if p else {"stage": "idle", "svg": None, "error": None})

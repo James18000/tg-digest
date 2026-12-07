@@ -74,13 +74,16 @@
   .digest .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .digest .top b { font-size: 15.5px; } .digest .top span { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
   .digest .ov { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
-  .item { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
-  .item .lv { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex: none; }
+  .item { display: flex; gap: 9px; padding: 4px 0; font-size: 14.5px; line-height: 1.45; }
+  .item .lv { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; flex: none; }
   .lv.high { background: var(--bad); } .lv.medium { background: #e6a700; } .lv.low { background: #b8bfcc; }
   .item .cat { font-size: 12px; background: #f0f2f6; color: var(--muted); padding: 1px 8px; border-radius: 6px; margin-right: 6px; }
   .digest .sec { font-weight: 650; font-size: 13.5px; margin: 12px 0 2px; }
-  .item .ti { font-weight: 600; } .item .su { font-size: 14px; color: #3b4357; }
-  .item a { font-size: 13px; margin-left: 6px; }
+  .item .ti { font-weight: 650; color: #111827; } .item a.ti { color: var(--accent); text-decoration: none; }
+  .item a.ti:hover { text-decoration: underline; } .item .su { color: #3b4357; } .item .su b { color: #111827; }
+  .chat { font-size: 14px; color: var(--muted); margin-top: 10px; } .chat b { color: #3b4357; }
+  .langpick { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .langpick select { width: auto; padding: 6px 10px; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
   .groups { max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
   .g { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
@@ -129,7 +132,7 @@
 <header>
   <div class="bar">
     <div class="logo">📡</div>
-    <div class="brand"><b>TG Digest</b><span>AI filters your Telegram groups · daily digest to Saved Messages</span></div>
+    <div class="brand"><b>TG Digest</b><span>AI sums up your Telegram groups · daily digest to Saved Messages</span></div>
     <nav id="nav" hidden>
       <button data-page="home" class="on">Overview</button>
       <button data-page="groups">Groups</button>
@@ -152,7 +155,7 @@
           <ul class="steps">
             <li><span class="n">1</span><div><b>Log in with Telegram</b><div class="hint" style="margin:0">Scan a QR code or use your phone number.</div></div></li>
             <li><span class="n">2</span><div><b>Pick your groups</b><div class="hint" style="margin:0">Class chats, project groups, channels, anything noisy.</div></div></li>
-            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Every topic summarized, important stuff first, chit-chat in one line each, with links back to the original messages.</div></div></li>
+            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Short bullet points with the key facts in bold, important stuff first and chit-chat in one line. Tap a point to open the original message.</div></div></li>
           </ul>
         </div>
         <div class="card privacy">
@@ -207,6 +210,7 @@
           </div>
           <button class="btn big" id="runBtn">▶ Run now</button>
         </div>
+        <label class="langpick">🌐 Digest language <select id="hLang" aria-label="Digest language"></select></label>
         <div class="msg" id="runMsg"></div>
         <details style="margin-top:14px" id="logBox"><summary style="cursor:pointer;color:var(--muted)">Activity log</summary>
           <div class="log" id="log" style="margin-top:10px"></div>
@@ -215,7 +219,7 @@
 
       <div class="card">
         <h2>Recent digests</h2>
-        <p class="sub">These were also sent to your Telegram Saved Messages. Click "Source" to jump to the original message.</p>
+        <p class="sub">These were also sent to your Telegram Saved Messages. Click a title to jump to the original message.</p>
         <div id="history"><div class="empty">Nothing yet. Pick your groups, then click "Run now".</div></div>
       </div>
     </section>
@@ -390,8 +394,22 @@ function renderHome() {
   if (atBottom) log.scrollTop = log.scrollHeight;
   if (U.running) $("logBox").open = true;
   if (!U.running && runWatch) { runWatch = false; loadHistory(); }
+  renderLangPick();
 }
 let runWatch = false;
+function renderLangPick() {
+  const sel = $("hLang"), langs = S.site.languages || [], cur = U.summary_language || "English";
+  if (sel.dataset.key !== langs.join("|") + cur && document.activeElement !== sel) {
+    sel.innerHTML = langs.map(l => `<option ${l === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+    sel.dataset.key = langs.join("|") + cur;
+  }
+}
+$("hLang").onchange = async () => {
+  try {
+    await api("/api/config", { summary_language: $("hLang").value });
+    show("runMsg", `Digests will now be written in ${$("hLang").value} ✓`); prefsLoaded = false; refresh();
+  } catch (e) { show("runMsg", e.message, false); }
+};
 $("runBtn").onclick = async () => {
   try { await api("/api/run", {}); runWatch = true; show("runMsg", "Started. Results will appear below and in your Saved Messages."); $("logBox").open = true; refresh(); }
   catch (e) { show("runMsg", e.message, false); }
@@ -407,16 +425,29 @@ async function loadHistory() {
     <div class="top"><b>📌 ${esc(d.group)}</b><span>${fmt(d.time)} · ${d.n_msgs} messages</span></div>
     <div class="ov">${esc(d.overview)}</div>
     ${section("📋 Important & useful", sorted(d.items.filter(i => (i.kind || "serious") !== "casual")))}
-    ${section("💬 Chit-chat", sorted(d.items.filter(i => i.kind === "casual")))}
+    ${chatLine(d.items.filter(i => i.kind === "casual"))}
   </div>`).join("");
 }
 const sorted = (items) => ["high", "medium", "low"].flatMap(lv => items.filter(i => i.importance === lv))
   .concat(items.filter(i => !["high", "medium", "low"].includes(i.importance)));
+// The AI marks key facts with **double asterisks**: show them in bold (after escaping).
+function boldMarks(s) {
+  const parts = esc((s || "").trim()).split("**");
+  if (parts.length % 2 === 0) return parts.join("");
+  return parts.map((p, i) => i % 2 && p.trim() ? `<b>${p}</b>` : p).join("");
+}
 function section(title, items) {
   if (!items.length) return "";
-  return `<div class="sec">${title}</div>` + items.map(i => `<div class="item"><span class="lv ${esc(i.importance)}"></span>
-    <div><span class="cat">${esc(i.category)}</span><span class="ti">${esc(i.title)}</span>
-    <div class="su">${esc(i.summary)}${(i.links || []).filter(l => l.startsWith("https://t.me/")).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">Source ↗</a>`).join("")}</div></div></div>`).join("");
+  return `<div class="sec">${title}</div>` + items.map(i => {
+    const link = (i.links || []).find(l => l.startsWith("https://t.me/"));
+    const ti = link ? `<a class="ti" href="${esc(link)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : `<span class="ti">${esc(i.title)}</span>`;
+    return `<div class="item"><span class="lv ${esc(i.importance)}"></span>
+      <div>${ti}${i.summary ? ` <span class="su">— ${boldMarks(i.summary)}</span>` : ""}</div></div>`;
+  }).join("");
+}
+function chatLine(items) {
+  if (!items.length) return "";
+  return `<div class="chat">💬 <b>Chit-chat:</b> ${items.map(i => esc(i.title)).join(" · ")}</div>`;
 }
 
 // ---------- log in ----------

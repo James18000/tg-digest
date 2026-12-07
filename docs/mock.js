@@ -26,41 +26,42 @@
     summary_language: "English",
     timezone: TZ,
   };
-  const LANGUAGES = ["English", "Chinese (Simplified)", "Malay", "Indonesian", "Spanish", "Japanese"];
+  const LANGUAGES = ["English", "Chinese (Simplified)", "Chinese (Traditional)", "Malay", "Tamil", "Indonesian",
+    "Thai", "Vietnamese", "Korean", "Japanese", "Spanish", "French"];
 
   const item = (importance, category, title, summary) => ({ kind: "serious", importance, category, title, summary, links: [LINK] });
   const chat = (title, summary) => ({ kind: "casual", importance: "low", category: "Chit-chat", title, summary, links: [LINK] });
   const history = [
     {
       time: at(0, 9, 0).toISOString(), group: "Data Structures Course", n_msgs: 63,
-      overview: "The TA posted the Assignment 3 brief and said midterm grades are out; the rest was students discussing problems.",
+      overview: "Assignment 3 is out and midterm grades are released.",
       items: [
-        item("high", "Deadline", "Assignment 3: binary search tree", "Submit on the course site by Dec 15, 23:59, with a test report. Late work loses 10% per day."),
-        item("medium", "Grades", "Midterm grades released", "Check them on the course site. Email the TA with questions before Dec 10."),
-        item("low", "Resource", "AVL tree visualizer shared by the TA", "Handy for revising rotations; link in the source message."),
-        chat("Complaints about Assignment 2", "Several students joked that the last assignment took the whole weekend."),
-        chat("Late-night study session", "A few people planned to study together in the library tonight."),
+        item("high", "Deadline", "Assignment 3: BST", "Due **Dec 15, 23:59** with a test report; late work loses **10%/day**"),
+        item("medium", "Grades", "Midterm grades out", "On the course site; questions to the TA before **Dec 10**"),
+        item("low", "Resource", "AVL tree visualizer", "Shared by the TA, good for revising rotations"),
+        chat("Assignment 2 complaints", ""),
+        chat("Library study session tonight", ""),
       ],
     },
     {
       time: at(0, 9, 0).toISOString(), group: "Internships & Jobs Board", n_msgs: 214,
-      overview: "Two internship openings and one online workshop today; the other 200+ messages were chat and ads.",
+      overview: "Two internships and a CV workshop; the rest was chat and ads.",
       items: [
-        item("high", "Job", "Software engineering internship, summer 2027", "Python or Java required. Applications close Dec 20; a member offered referrals, DM them your CV."),
-        item("medium", "Event", "Online CV review workshop", "Saturday 8 pm. Register in advance with the form in the source message."),
-        item("medium", "Job", "Remote data analyst internship", "3 days a week, paid, SQL and Excel required."),
-        chat("Interview stories", "Members swapped stories about awkward online interviews."),
+        item("high", "Job", "SWE internship, summer 2027", "Python or Java; apply by **Dec 20**, referrals offered via DM"),
+        item("medium", "Event", "Online CV review workshop", "**Sat 8 pm**, register with the form first"),
+        item("medium", "Job", "Remote data analyst intern", "Paid, 3 days/week, needs **SQL and Excel**"),
+        chat("Awkward interview stories", ""),
       ],
     },
     {
       time: at(-1, 9, 0).toISOString(), group: "CS Class of 2026", n_msgs: 128,
-      overview: "The faculty office posted the final exam timetable and next semester's course registration date, plus a maintenance notice.",
+      overview: "Final exam timetable and course registration date announced.",
       items: [
-        item("high", "Exam", "Final exam timetable released", "Exams run Dec 18 to Dec 29. Rooms are in the PDF attached to the source message."),
-        item("high", "To-do", "Course registration opens Dec 12, 10 am", "Popular courses fill up fast, so plan your timetable in advance."),
-        item("medium", "Notice", "Registration system maintenance", "Unavailable Dec 9, 00:00 to 06:00."),
-        chat("Holiday plans", "People shared where they are going after finals; some are going home, a few are travelling."),
-        chat("Memes and stickers", "A run of exam memes after the timetable came out."),
+        item("high", "Exam", "Final exam timetable", "**Dec 18–29**, rooms in the attached PDF"),
+        item("high", "To-do", "Course registration", "Opens **Dec 12, 10 am**; popular courses fill fast"),
+        item("medium", "Notice", "System maintenance", "Down **Dec 9, 00:00–06:00**"),
+        chat("Holiday plans", ""),
+        chat("Exam memes", ""),
       ],
     },
   ];
@@ -92,10 +93,10 @@
         if (i === 0) {
           history.unshift({
             time: new Date().toISOString(), group: g.title, n_msgs: 17,
-            overview: "An admin announced that tomorrow afternoon's talk is moving online; the rest was small talk.",
+            overview: "Tomorrow's talk moves online; the rest was small talk.",
             items: [
-              item("high", "Notice", "Tomorrow's industry talk moves online", "Same time (3 pm). Meeting link in the source message; attendance is now taken with an online form."),
-              chat("Weekend football", "A few classmates organised a casual football game on Sunday."),
+              item("high", "Notice", "Industry talk moves online", "Still **3 pm tomorrow**; attendance by online form"),
+              chat("Sunday football", ""),
             ],
           });
           found += 2;
@@ -103,10 +104,10 @@
         } else {
           history.unshift({
             time: new Date().toISOString(), group: g.title, n_msgs: 41,
-            overview: "Mostly greetings and jokes, plus one question about a lost student card.",
+            overview: "Mostly greetings, plus a found student card.",
             items: [
-              item("low", "Q&A", "Lost student card at the library", "Someone found a student card on level 2; the owner can collect it at the front desk."),
-              chat("Good-morning messages", "The usual greetings and stickers."),
+              item("low", "Q&A", "Student card found", "At the library **front desk**, level 2"),
+              chat("Good-morning messages", ""),
             ],
           });
           found += 2;
@@ -124,10 +125,11 @@
     const today = at(0, ...config.daily_time.split(":").map(Number));
     const next = new Date(lastSuccess) >= today ? new Date(today.getTime() + 864e5) : today;
     return {
-      ok: true, site: { telegram: true, ai: true, model: "ilmu-mini-v3.3", ai_note: "New messages from the groups you pick are sent to ILMU by YTL AI Labs (ilmu-mini-v3.3) to be summarized. ILMU processes data in Malaysia and doesn't use it to train its models." }, login: { stage: "idle" },
+      ok: true, site: { telegram: true, ai: true, model: "ilmu-mini-v3.3", languages: LANGUAGES, ai_note: "New messages from the groups you pick are sent to ILMU by YTL AI Labs (ilmu-mini-v3.3) to be summarized. ILMU processes data in Malaysia and doesn't use it to train its models." }, login: { stage: "idle" },
       user: {
         name: "Demo User", username: "demo_user", status: "active", running, logs: logs.slice(-150),
         groups: config.groups.length, enabled: config.enabled, daily_time: config.daily_time, timezone: config.timezone,
+        summary_language: config.summary_language,
         next_run: config.enabled && config.groups.length ? next.toISOString() : null,
         last_success: lastSuccess, last_result: "ok", last_message: lastMessage, run_wait: 0,
       },

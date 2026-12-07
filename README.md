@@ -16,11 +16,11 @@ Nothing to install, no API keys for users.
 
 - **Log in with Telegram**: scan a QR code, or use your phone number (two-step verification supported)
 - **Choose your groups**: see all your groups and channels, search, and tick up to 8 to monitor
-- **Everything summarized, then sorted**: every conversation becomes a topic, split into important & useful and chit-chat
+- **Short and skimmable**: every conversation becomes one bullet point with the key facts in **bold**, split into important & useful and chit-chat (one line)
 - **Say what matters most**: describe it in one sentence, or click preset topics (exams, announcements, jobs, events…); matching topics get 🔴 and go first
 - **Daily digest in your time zone**: runs on the server at the time you choose, so your phone and computer can be off
 - **Ranked by importance**: 🔴 matters to you / 🟡 worth knowing / ⚪ minor; messages about the same thing are merged
-- **Any language in, your language out**: English, Chinese, Malay, Indonesian, Spanish or Japanese
+- **Any language in, your language out**: pick the digest language on the home page: English, Chinese (Simplified or Traditional), Malay, Tamil, Indonesian, Thai, Vietnamese, Korean, Japanese, Spanish or French
 - **Only new messages**: each group remembers where it stopped, so nothing is repeated; no digest when a group has nothing new
 - **History** of your last 30 digests on the website, and **Delete my account** to erase everything
 

@@ -34,7 +34,10 @@ DEFAULT_INTERESTS = (
     "deals and offers, useful links and resources, questions I could answer or need answers to, "
     "anything I need to act on or reply to."
 )
-LANGUAGES = ["English", "Chinese (Simplified)", "Malay", "Indonesian", "Spanish", "Japanese"]
+LANGUAGES = ["English", "Chinese (Simplified)", "Chinese (Traditional)", "Malay", "Tamil", "Indonesian",
+             "Thai", "Vietnamese", "Korean", "Japanese", "Spanish", "French"]
+MAX_SERIOUS_SHOWN = 8          # bullet points per group in Saved Messages
+MAX_CASUAL_SHOWN = 6           # chit-chat topics listed per group
 IMPORTANCE_ICON = {"high": "🔴", "medium": "🟡", "low": "⚪"}
 KINDS = ("serious", "casual")
 
@@ -42,18 +45,27 @@ KINDS = ("serious", "casual")
 WORDS = {
     "English": {"serious": "Important & useful", "casual": "Chit-chat", "messages": "{n} messages", "source": "source"},
     "Chinese (Simplified)": {"serious": "正经内容", "casual": "闲聊", "messages": "{n} 条消息", "source": "原文"},
+    "Chinese (Traditional)": {"serious": "正經內容", "casual": "閒聊", "messages": "{n} 則訊息", "source": "原文"},
     "Malay": {"serious": "Perkara penting", "casual": "Sembang santai", "messages": "{n} mesej", "source": "sumber"},
+    "Tamil": {"serious": "முக்கியமானவை", "casual": "அரட்டை", "messages": "{n} செய்திகள்", "source": "மூலம்"},
     "Indonesian": {"serious": "Hal penting", "casual": "Obrolan santai", "messages": "{n} pesan", "source": "sumber"},
-    "Spanish": {"serious": "Importante y útil", "casual": "Charla", "messages": "{n} mensajes", "source": "fuente"},
+    "Thai": {"serious": "เรื่องสำคัญ", "casual": "คุยเล่น", "messages": "{n} ข้อความ", "source": "ต้นฉบับ"},
+    "Vietnamese": {"serious": "Nội dung quan trọng", "casual": "Tán gẫu", "messages": "{n} tin nhắn", "source": "nguồn"},
+    "Korean": {"serious": "중요 내용", "casual": "잡담", "messages": "메시지 {n}개", "source": "원문"},
     "Japanese": {"serious": "重要・実用", "casual": "雑談", "messages": "{n}件のメッセージ", "source": "元の投稿"},
+    "Spanish": {"serious": "Importante y útil", "casual": "Charla", "messages": "{n} mensajes", "source": "fuente"},
+    "French": {"serious": "Important et utile", "casual": "Discussions", "messages": "{n} messages", "source": "source"},
 }
 
 
 def language_from_browser(code: str | None) -> str:
     """Pick a summary language from a browser language code such as "zh-CN" or "ms"."""
     c = (code or "").lower()
-    for prefix, lang in (("zh", "Chinese (Simplified)"), ("ms", "Malay"), ("id", "Indonesian"),
-                         ("es", "Spanish"), ("ja", "Japanese")):
+    for prefix, lang in (("zh-tw", "Chinese (Traditional)"), ("zh-hk", "Chinese (Traditional)"),
+                         ("zh-mo", "Chinese (Traditional)"), ("zh-hant", "Chinese (Traditional)"),
+                         ("zh", "Chinese (Simplified)"), ("ms", "Malay"), ("ta", "Tamil"), ("id", "Indonesian"),
+                         ("th", "Thai"), ("vi", "Vietnamese"), ("ko", "Korean"), ("ja", "Japanese"),
+                         ("es", "Spanish"), ("fr", "French")):
         if c.startswith(prefix):
             return lang
     return "English"
@@ -96,29 +108,31 @@ class Digest(BaseModel):
     groups: List[GroupDigest]
 
 
-SYSTEM_PROMPT = """You help a busy person keep up with their Telegram groups. They don't have time to read every message.
+SYSTEM_PROMPT = """You help a busy person keep up with their Telegram groups. They skim your digest on their phone,
+so it must be SHORT and easy to scan: point form, never paragraphs.
 You get the new messages from several groups, each inside a <group number=".." title=".."> tag.
-For each group, summarize EVERYTHING that was discussed, organized into topics, and sort the topics into
-serious content and chit-chat, so the person knows what happened without reading the chat.
+For each group, cover what was discussed as short topics, sorted into serious content and chit-chat.
 
 What this person cares about most:
 {interests}
 
 Rules:
 - Return one entry in "groups" for every group you were given, with the same group_number.
-- overview: 1 to 3 sentences on what happened in the group overall.
+- overview: ONE short sentence, at most 20 words, on what happened in the group overall.
 - Group related messages into topics: one thread, one question with its answers, one item for sale, one event...
-  Cover all the content, but merge small talk into a few broad topics instead of listing every message.
 - kind must be exactly "serious" or "casual":
   serious = announcements, news, information, questions and answers, buying and selling, events, deals, links,
   decisions, anything someone may need to know or act on;
   casual = chit-chat, jokes, gossip, memes, greetings, stickers, venting.
-- category: a short label for the topic, such as Announcement, Q&A, Buy & sell, Event, Deal, Resource, News,
-  Discussion, Gossip, Chit-chat.
+- At most 8 serious topics per group: merge related ones and leave out trivial ones.
+  At most 5 casual topics per group: merge all small talk into a few broad ones.
+- title: 2 to 6 words.
+- summary: a point, not sentences. Serious topics: at most 20 words with only the key facts (what, when, where,
+  price, what to do). Wrap the one or two most important facts in **double asterisks**, for example:
+  "Submit on the portal by **Fri 11:59pm**, late work loses **10%/day**". Casual topics: at most 8 words.
+- category: a short label such as Announcement, Q&A, Buy & sell, Event, Deal, Resource, News, Discussion, Chit-chat.
 - importance must be exactly one of: high (matches what this person cares about most, or needs action soon),
-  medium (worth knowing), low (everything else). Casual topics are usually low.
-- summary: for serious topics keep the key details: dates, times, places, prices, links, numbers, who said it when it
-  matters, and what was concluded. For casual topics, one short sentence is enough.
+  medium (worth knowing), low (everything else). Casual topics are low.
 - List serious topics first, most important first.
 - message_ids: the related message numbers (the digits after #), most relevant first.
 - Write overview, category, title and summary in {language}, whatever language the chat is in.
@@ -346,25 +360,38 @@ def sort_topics(topics: list[Topic]) -> tuple[list[Topic], list[Topic]]:
     return [t for t in ranked if t.kind == "serious"], [t for t in ranked if t.kind == "casual"]
 
 
-def render_digest(title: str, entity, g: GroupDigest, n_msgs: int, when: str, language: str = "English") -> str:
+def bold_marks(text: str) -> str:
+    """Escape text for Telegram HTML and turn the AI's **key facts** into bold."""
+    parts = html.escape(text.strip()).split("**")
+    if len(parts) % 2 == 0:   # an unpaired ** : just drop the marks
+        return "".join(parts)
+    return "".join(f"<b>{p}</b>" if i % 2 and p.strip() else p for i, p in enumerate(parts))
+
+
+def render_digest(title: str, entity, g: GroupDigest, n_msgs: int, when: str = "", language: str = "English") -> str:
+    """A short, skimmable digest: one line per serious topic (title linked to the source message,
+    key facts in bold) and all the chit-chat on one line."""
     w = WORDS.get(language, WORDS["English"])
     serious, casual = sort_topics(g.topics)
-    out = [f"<b>📌 {html.escape(title)}</b>  <i>({when}, {w['messages'].format(n=n_msgs)})</i>",
-           html.escape(g.overview)]
+    out = [f"📌 <b>{html.escape(title)}</b> · <i>{w['messages'].format(n=n_msgs)}</i>"]
+    if g.overview.strip():
+        out.append(f"<i>{bold_marks(g.overview)}</i>")
 
-    def links(t: Topic, n: int) -> str:
-        urls = [message_link(entity, mid) for mid in t.message_ids[:n]]
-        return " ".join(f'<a href="{u}">[{w["source"]}]</a>' for u in urls if u)
+    def head(t: Topic) -> str:
+        name = f"<b>{html.escape(t.title.strip())}</b>"
+        url = next((u for u in (message_link(entity, m) for m in t.message_ids[:1]) if u), None)
+        return f'<a href="{url}">{name}</a>' if url else name
 
     if serious:
-        out += ["", f"<b>📋 {w['serious']}</b>"]
-        for t in serious:
-            out.append(f"\n{IMPORTANCE_ICON.get(t.importance, '🟡')} <b>[{html.escape(t.category)}] {html.escape(t.title)}</b>")
-            out.append(f"{html.escape(t.summary)} {links(t, 3)}".strip())
+        out += ["", f"📋 <b>{w['serious']}</b>"]
+        for t in serious[:MAX_SERIOUS_SHOWN]:
+            line = f"{IMPORTANCE_ICON.get(t.importance, '🟡')} {head(t)}"
+            out.append(f"{line} — {bold_marks(t.summary)}" if t.summary.strip() else line)
+        if len(serious) > MAX_SERIOUS_SHOWN:
+            out.append(f"… +{len(serious) - MAX_SERIOUS_SHOWN}")
     if casual:
-        out += ["", f"<b>💬 {w['casual']}</b>"]
-        for t in casual:
-            out.append(f"• <b>{html.escape(t.title)}</b>: {html.escape(t.summary)} {links(t, 1)}".strip())
+        names = " · ".join(html.escape(t.title.strip()) for t in casual[:MAX_CASUAL_SHOWN])
+        out += ["", f"💬 <b>{w['casual']}</b>: {names}"]
     return "\n".join(out).strip()
 
 
