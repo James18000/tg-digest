@@ -6,13 +6,13 @@ Re-run after changing the interface:  python tools/build_demo.py
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "https://github.com/James18000/tg-digest"
+APP = "https://tg-digest-vcrh.onrender.com"
 
 BANNER = (
     '<div style="background:linear-gradient(90deg,#3b6cf6,#7a5cf6);color:#fff;text-align:center;'
     'padding:9px 16px;font-size:14px">🧪 Online demo · sample data, every button works. Try "Run now" · '
     '<a href="./" style="color:#fff;font-weight:600">Back to overview</a> · '
-    f'<a href="{REPO}" style="color:#fff;font-weight:600">Source code →</a></div>\n'
+    f'<a href="{APP}" style="color:#fff;font-weight:600">Open the real app →</a></div>\n'
 )
 
 src = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
