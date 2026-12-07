@@ -89,7 +89,7 @@ PORT = int(os.getenv("PORT", "8080"))
 
 SESSION_COOKIE, LOGIN_COOKIE = "tgd_session", "tgd_login"
 RETRY_MINUTES = 30            # a failed daily run is retried this often (until the day ends)
-MANUAL_COOLDOWN = 10 * 60     # seconds between "Run now" clicks, to protect the shared AI quota
+MANUAL_COOLDOWN = 60          # seconds between "Run now" clicks (each run is one AI request)
 ASK_COOLDOWN = 60             # seconds between questions to "Ask my groups"
 CATCHUP_CHOICES = (1, 3, 7)   # days a user can catch up on with "Run now"
 MAX_WATCH = 20                # people / keywords a user can follow
@@ -914,7 +914,7 @@ async def run_now(request, user):
         return err("A digest is already running, please wait")
     wait = int((user.get("last_manual") or 0) + MANUAL_COOLDOWN - time.time())
     if wait > 0:
-        return err(f"To share the free AI quota fairly, please wait {wait // 60 + 1} more minute(s).")
+        return err(f"Please wait {wait} s before running again.")
     await A.update_user(uid, lambda u: u.update(last_manual=time.time()))
     reason = f"catching up on {days} day(s)" if days else "manual"
     A.tasks.append(asyncio.create_task(A.run_user(uid, reason, days)))

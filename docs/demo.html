@@ -453,7 +453,7 @@ function renderHome() {
   else if (U.enabled) { pill.className = "pill ok"; pill.textContent = "Daily digest on"; }
   else { pill.className = "pill off"; pill.textContent = "Daily digest paused"; }
   btn.disabled = U.running || loggedOut || !U.groups || !S.site.ai || U.run_wait > 0;
-  btn.textContent = U.running ? "⏳ Running…" : U.run_wait > 0 ? `⏱ Available in ${Math.ceil(U.run_wait / 60)} min` : "▶ Run now";
+  btn.textContent = U.running ? "⏳ Running…" : U.run_wait > 0 ? `⏱ Available in ${U.run_wait} s` : "▶ Run now";
 
   renderUpcoming(U.upcoming || []);
   const log = $("log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
@@ -716,7 +716,7 @@ $("pSave").onclick = () => act(async () => {
 // ---------- start: poll often while something is happening, slowly otherwise ----------
 async function loop() {
   if (!document.hidden) await refresh();
-  const busy = !S || (U && U.running) || (S.login && S.login.stage !== "idle");
+  const busy = !S || (U && (U.running || U.run_wait > 0)) || (S.login && S.login.stage !== "idle");
   setTimeout(loop, busy ? 2000 : 10000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

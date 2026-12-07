@@ -87,7 +87,7 @@ You need four free accounts. It takes about 20 minutes.
 
 - **Render free plan**: the site sleeps after 15 minutes without visits; the wake-up job prevents that, but the first visit after a sleep can take about a minute. A month has enough free hours for one site running all the time.
 - **GitHub** pauses scheduled workflows in a public repository after 60 days without any commits. Re-enable it in the Actions tab if that happens.
-- **AI usage**: each user costs one AI request per day, plus "Run now" (limited to once every 10 minutes per user). If the quota runs out, digests are retried every 30 minutes until the end of the day.
+- **AI usage**: each user costs one AI request per day, plus "Run now" (limited to once a minute per user; a run with no new messages makes no AI request). If the quota runs out, digests are retried every 30 minutes until the end of the day.
 - **Sign-ups** are limited by `MAX_USERS` (default 100).
 - Basic (small) Telegram groups have no message links, so their digests don't show source links.
 
