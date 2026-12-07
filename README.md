@@ -1,8 +1,9 @@
 # 📡 TG Digest
 
 **Too many Telegram group messages to keep up with?** TG Digest reads the groups you choose every day,
-uses AI (Google Gemini) to pick out what actually matters to you (announcements, deadlines, exams, events,
-opportunities, things you need to act on) and sends a neat digest to your own **Saved Messages**.
+uses AI (Google Gemini) to summarize everything and sort it into **📋 important & useful** (announcements,
+deadlines, exams, events, opportunities, things you need to act on) and **💬 chit-chat**, and sends a neat
+digest to your own **Saved Messages**.
 Every item links back to the original message.
 
 It's a website: anyone can open it, log in with their own Telegram account and pick their groups.
@@ -15,18 +16,19 @@ Nothing to install, no API keys for users.
 
 - **Log in with Telegram**: scan a QR code, or use your phone number (two-step verification supported)
 - **Choose your groups**: see all your groups and channels, search, and tick up to 8 to monitor
-- **Your own definition of "useful"**: describe it in one sentence, or click preset topics (exams, announcements, jobs, events…)
+- **Everything summarized, then sorted**: every conversation becomes a topic, split into important & useful and chit-chat
+- **Say what matters most**: describe it in one sentence, or click preset topics (exams, announcements, jobs, events…); matching topics get 🔴 and go first
 - **Daily digest in your time zone**: runs on the server at the time you choose, so your phone and computer can be off
-- **Ranked by importance**: 🔴 act soon / 🟡 worth knowing / ⚪ nice to know; messages about the same thing are merged
+- **Ranked by importance**: 🔴 matters to you / 🟡 worth knowing / ⚪ minor; messages about the same thing are merged
 - **Any language in, your language out**: English, Chinese, Malay, Indonesian, Spanish or Japanese
-- **Only new messages**: each group remembers where it stopped, so nothing is repeated; no digest when there's nothing useful
+- **Only new messages**: each group remembers where it stopped, so nothing is repeated; no digest when a group has nothing new
 - **History** of your last 30 digests on the website, and **Delete my account** to erase everything
 
 ## How it works
 
 ```
 Your chosen groups ──(Telethon: reads new messages as you)──▶ chat log
-      ──▶ Google Gemini (one request per user, JSON output): filter · merge · rank · extract links
+      ──▶ Google Gemini (one request per user, JSON output): summarize · sort · rank · extract links
       ──▶ sent to your Saved Messages + saved to your history on the website
 ```
 
@@ -105,5 +107,5 @@ We studied these before building TG Digest:
 - [tpai/summary-gpt-bot](https://github.com/tpai/summary-gpt-bot): bot-based summarizer
 
 What TG Digest focuses on: using your own account (works in any group you're in), private delivery to
-Saved Messages, filtering and ranking by criteria you describe in your own words, and zero friction for
+Saved Messages, summarizing everything and sorting it into what matters and chit-chat (ranked by criteria you describe in your own words), and zero friction for
 users (a website with QR login, nothing to install, no keys).

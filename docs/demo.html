@@ -78,6 +78,7 @@
   .item .lv { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex: none; }
   .lv.high { background: var(--bad); } .lv.medium { background: #e6a700; } .lv.low { background: #b8bfcc; }
   .item .cat { font-size: 12px; background: #f0f2f6; color: var(--muted); padding: 1px 8px; border-radius: 6px; margin-right: 6px; }
+  .digest .sec { font-weight: 650; font-size: 13.5px; margin: 12px 0 2px; }
   .item .ti { font-weight: 600; } .item .su { font-size: 14px; color: #3b4357; }
   .item a { font-size: 13px; margin-left: 6px; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
@@ -147,11 +148,11 @@
         <div class="card intro">
           <span class="pill ok">Free · No install · Works with any Telegram account</span>
           <h1>Stop scrolling through busy groups.</h1>
-          <p class="lead">TG Digest reads the Telegram groups you choose, lets AI pick out what's actually useful, and sends you one tidy digest in your <b>Saved Messages</b> every day.</p>
+          <p class="lead">TG Digest reads the Telegram groups you choose, lets AI summarize everything and sort it into what matters and chit-chat, and sends you one tidy digest in your <b>Saved Messages</b> every day.</p>
           <ul class="steps">
             <li><span class="n">1</span><div><b>Log in with Telegram</b><div class="hint" style="margin:0">Scan a QR code or use your phone number.</div></div></li>
             <li><span class="n">2</span><div><b>Pick your groups</b><div class="hint" style="margin:0">Class chats, project groups, channels, anything noisy.</div></div></li>
-            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Deadlines, announcements, links and to-dos, with links back to the original messages.</div></div></li>
+            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Every topic summarized, important stuff first, chit-chat in one line each, with links back to the original messages.</div></div></li>
           </ul>
         </div>
         <div class="card privacy">
@@ -202,7 +203,7 @@
         <div class="row" style="justify-content: space-between">
           <div>
             <h2>Run a digest now <span class="pill" id="runPill"></span></h2>
-            <p class="sub" style="margin:0">Reads new messages in your selected groups, lets Gemini pick out what's useful, and sends it to your Saved Messages.</p>
+            <p class="sub" style="margin:0">Reads new messages in your selected groups, lets Gemini summarize and sort everything, and sends it to your Saved Messages.</p>
           </div>
           <button class="btn big" id="runBtn">▶ Run now</button>
         </div>
@@ -213,7 +214,7 @@
       </div>
 
       <div class="card">
-        <h2>Recent useful information</h2>
+        <h2>Recent digests</h2>
         <p class="sub">These were also sent to your Telegram Saved Messages. Click "Source" to jump to the original message.</p>
         <div id="history"><div class="empty">Nothing yet. Pick your groups, then click "Run now".</div></div>
       </div>
@@ -237,8 +238,8 @@
     <!-- Preferences -->
     <section class="page" id="page-prefs">
       <div class="card">
-        <h2>What counts as useful to you?</h2>
-        <p class="sub">Describe it in plain words. The AI filters your groups by this. Click the tags below to add common topics.</p>
+        <h2>What matters most to you?</h2>
+        <p class="sub">Everything is summarized and sorted into important topics and chit-chat. Topics that match what you write here are marked 🔴 and listed first. Click the tags below to add common topics.</p>
         <textarea id="pInterests" maxlength="1500"></textarea>
         <div class="chips" id="chips"></div>
 
@@ -404,10 +405,17 @@ async function loadHistory() {
   $("history").innerHTML = h.map(d => `<div class="digest">
     <div class="top"><b>📌 ${esc(d.group)}</b><span>${fmt(d.time)} · ${d.n_msgs} messages</span></div>
     <div class="ov">${esc(d.overview)}</div>
-    ${["high", "medium", "low"].flatMap(lv => d.items.filter(i => i.importance === lv)).map(i => `<div class="item"><span class="lv ${esc(i.importance)}"></span>
-      <div><span class="cat">${esc(i.category)}</span><span class="ti">${esc(i.title)}</span>
-      <div class="su">${esc(i.summary)}${(i.links || []).filter(l => l.startsWith("https://t.me/")).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">Source ↗</a>`).join("")}</div></div></div>`).join("")}
+    ${section("📋 Important & useful", sorted(d.items.filter(i => (i.kind || "serious") !== "casual")))}
+    ${section("💬 Chit-chat", sorted(d.items.filter(i => i.kind === "casual")))}
   </div>`).join("");
+}
+const sorted = (items) => ["high", "medium", "low"].flatMap(lv => items.filter(i => i.importance === lv))
+  .concat(items.filter(i => !["high", "medium", "low"].includes(i.importance)));
+function section(title, items) {
+  if (!items.length) return "";
+  return `<div class="sec">${title}</div>` + items.map(i => `<div class="item"><span class="lv ${esc(i.importance)}"></span>
+    <div><span class="cat">${esc(i.category)}</span><span class="ti">${esc(i.title)}</span>
+    <div class="su">${esc(i.summary)}${(i.links || []).filter(l => l.startsWith("https://t.me/")).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">Source ↗</a>`).join("")}</div></div></div>`).join("");
 }
 
 // ---------- log in ----------
@@ -449,9 +457,10 @@ function renderLogin(target) {
 }
 const msgBox = () => U ? "rMsg" : "lMsg";
 async function act(fn, msgId) { try { await fn(); await refresh(); } catch (e) { show(msgId || msgBox(), e.message, false); } }
-const startQr = () => act(() => api("/api/login/qr", { timezone: DEVICE_TZ }));
+const BROWSER_LANG = navigator.language || "";
+const startQr = () => act(() => api("/api/login/qr", { timezone: DEVICE_TZ, language: BROWSER_LANG }));
 const cancelLogin = () => act(() => api("/api/login/cancel", {}));
-const sendPhone = () => act(() => api("/api/login/phone", { phone: $("lPhone").value, timezone: DEVICE_TZ }));
+const sendPhone = () => act(() => api("/api/login/phone", { phone: $("lPhone").value, timezone: DEVICE_TZ, language: BROWSER_LANG }));
 const sendCode = () => act(() => api("/api/login/code", { code: $("lCode").value }));
 const sendPw = () => act(() => api("/api/login/password", { password: $("lPw").value }));
 document.addEventListener("keydown", e => {

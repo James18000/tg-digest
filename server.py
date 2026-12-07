@@ -103,14 +103,14 @@ def parse_iso(s: str | None) -> datetime | None:
     return datetime.fromisoformat(s) if s else None
 
 
-def default_config(tz: str = "UTC") -> dict:
+def default_config(tz: str = "UTC", language: str = "English") -> dict:
     return {
         "groups": [],
         "interests": digest.DEFAULT_INTERESTS,
         "daily_time": "09:00",
         "enabled": True,
         "lookback_hours": 24,
-        "summary_language": "English",
+        "summary_language": language if language in digest.LANGUAGES else "English",
         "timezone": digest.valid_tz(tz),
     }
 
@@ -160,8 +160,9 @@ def make_client(session: str = "", updates: bool = True) -> TelegramClient:
 class Pending:
     """A login that is in progress in someone's browser."""
 
-    def __init__(self, token: str, ip: str, tz: str) -> None:
+    def __init__(self, token: str, ip: str, tz: str, lang: str = "") -> None:
         self.token, self.ip, self.tz = token, ip, digest.valid_tz(tz)
+        self.language = digest.language_from_browser(lang)
         self.client = make_client()
         self.stage = "idle"     # idle | qr_loading | qr | code_sent | need_password | done
         self.svg = self.error = self.phone = self.phone_code_hash = None
@@ -277,7 +278,7 @@ class App:
                 if await self.store.count_users() >= MAX_USERS:
                     await p.client.log_out()
                     raise LoginRefused("Sorry, this service is full right now. Please try again later.")
-                user = {"id": uid, "config": default_config(p.tz), "state": {}, "history": [],
+                user = {"id": uid, "config": default_config(p.tz, p.language), "state": {}, "history": [],
                         "created_at": iso(now_utc())}
             elif user.get("session_enc"):
                 old_session = self.crypto.decrypt(user["session_enc"])
@@ -353,7 +354,7 @@ class App:
                 try:
                     async with self.telegram(user) as client:
                         n = await digest.run_for_user(client, self.ai, [GEMINI_MODEL, *GEMINI_FALLBACKS], user, log)
-                    ok, message = True, f"{n} useful item(s) sent to your Saved Messages"
+                    ok, message = True, f"{n} topic(s) sent to your Saved Messages"
                     log(f"===== Done: {message} =====")
                 except NotLoggedIn:
                     log("✗ Your Telegram login has ended. Log in again.")
@@ -540,7 +541,7 @@ def get_pending(request) -> Pending | None:
     return A.pending.get(request.cookies.get(LOGIN_COOKIE, ""))
 
 
-async def start_pending(request, tz: str) -> Pending | str:
+async def start_pending(request, tz: str, lang: str = "") -> Pending | str:
     """Reuse this browser's login in progress, or start a new one. Returns an error message on failure."""
     p = get_pending(request)
     if p and p.stage != "done" and p.client.is_connected():
@@ -555,7 +556,7 @@ async def start_pending(request, tz: str) -> Pending | str:
         return "Too many people are logging in right now. Please try again in a few minutes."
     if sum(1 for x in A.pending.values() if x.ip == ip) >= MAX_PENDING_PER_IP:
         return "Too many login attempts from your network. Please wait a few minutes."
-    p = Pending(secrets.token_urlsafe(24), ip, tz)
+    p = Pending(secrets.token_urlsafe(24), ip, tz, lang)
     try:
         await p.client.connect()
     except Exception as e:
@@ -610,7 +611,8 @@ async def status(request):
 
 @routes.post("/api/login/qr")
 async def login_qr(request):
-    p = await start_pending(request, (await body(request)).get("timezone", "UTC"))
+    data = await body(request)
+    p = await start_pending(request, data.get("timezone", "UTC"), str(data.get("language", "")))
     if isinstance(p, str):
         return err(p)
     if p.task and not p.task.done():
@@ -626,7 +628,7 @@ async def login_phone(request):
     phone = re.sub(r"[\s\-()]", "", str(data.get("phone", "")))
     if not re.fullmatch(r"\+\d{6,15}", phone):
         return err("Include your country code, e.g. +60123456789")
-    p = await start_pending(request, data.get("timezone", "UTC"))
+    p = await start_pending(request, data.get("timezone", "UTC"), str(data.get("language", "")))
     if isinstance(p, str):
         return err(p)
     if p.task and not p.task.done():

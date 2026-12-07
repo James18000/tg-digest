@@ -19,7 +19,7 @@
   const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } })();
   const config = {
     groups: dialogs.filter((d) => d.selected).map((d) => ({ id: d.id, title: d.title })),
-    interests: "Assignments and exam schedules, announcements from lecturers or admins, deadlines, internships and job openings, anything I need to reply to or act on. Ignore small talk, stickers, greetings, spam and ads.",
+    interests: "Assignments and exam schedules, announcements from lecturers or admins, deadlines, internships and job openings, anything I need to reply to or act on.",
     daily_time: "09:00",
     enabled: true,
     lookback_hours: 24,
@@ -28,7 +28,8 @@
   };
   const LANGUAGES = ["English", "Chinese (Simplified)", "Malay", "Indonesian", "Spanish", "Japanese"];
 
-  const item = (importance, category, title, summary) => ({ importance, category, title, summary, links: [LINK] });
+  const item = (importance, category, title, summary) => ({ kind: "serious", importance, category, title, summary, links: [LINK] });
+  const chat = (title, summary) => ({ kind: "casual", importance: "low", category: "Chit-chat", title, summary, links: [LINK] });
   const history = [
     {
       time: at(0, 9, 0).toISOString(), group: "Data Structures Course", n_msgs: 63,
@@ -37,6 +38,8 @@
         item("high", "Deadline", "Assignment 3: binary search tree", "Submit on the course site by Dec 15, 23:59, with a test report. Late work loses 10% per day."),
         item("medium", "Grades", "Midterm grades released", "Check them on the course site. Email the TA with questions before Dec 10."),
         item("low", "Resource", "AVL tree visualizer shared by the TA", "Handy for revising rotations; link in the source message."),
+        chat("Complaints about Assignment 2", "Several students joked that the last assignment took the whole weekend."),
+        chat("Late-night study session", "A few people planned to study together in the library tonight."),
       ],
     },
     {
@@ -46,6 +49,7 @@
         item("high", "Job", "Software engineering internship, summer 2027", "Python or Java required. Applications close Dec 20; a member offered referrals, DM them your CV."),
         item("medium", "Event", "Online CV review workshop", "Saturday 8 pm. Register in advance with the form in the source message."),
         item("medium", "Job", "Remote data analyst internship", "3 days a week, paid, SQL and Excel required."),
+        chat("Interview stories", "Members swapped stories about awkward online interviews."),
       ],
     },
     {
@@ -55,6 +59,8 @@
         item("high", "Exam", "Final exam timetable released", "Exams run Dec 18 to Dec 29. Rooms are in the PDF attached to the source message."),
         item("high", "To-do", "Course registration opens Dec 12, 10 am", "Popular courses fill up fast, so plan your timetable in advance."),
         item("medium", "Notice", "Registration system maintenance", "Unavailable Dec 9, 00:00 to 06:00."),
+        chat("Holiday plans", "People shared where they are going after finals; some are going home, a few are travelling."),
+        chat("Memes and stickers", "A run of exam memes after the timetable came out."),
       ],
     },
   ];
@@ -63,7 +69,7 @@
   const logs = [`[${stamp()}] Online demo: sample groups and digests, no real account connected`];
   const log = (s) => logs.push(`[${stamp()}] ${s}`);
   let running = false;
-  let lastSuccess = at(0, 9, 0).toISOString(), lastMessage = "8 useful item(s) sent to your Saved Messages";
+  let lastSuccess = at(0, 9, 0).toISOString(), lastMessage = "14 topic(s) sent to your Saved Messages";
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function simulateRun() {
@@ -87,16 +93,28 @@
           history.unshift({
             time: new Date().toISOString(), group: g.title, n_msgs: 17,
             overview: "An admin announced that tomorrow afternoon's talk is moving online; the rest was small talk.",
-            items: [item("high", "Notice", "Tomorrow's industry talk moves online", "Same time (3 pm). Meeting link in the source message; attendance is now taken with an online form.")],
+            items: [
+              item("high", "Notice", "Tomorrow's industry talk moves online", "Same time (3 pm). Meeting link in the source message; attendance is now taken with an online form."),
+              chat("Weekend football", "A few classmates organised a casual football game on Sunday."),
+            ],
           });
-          found += 1;
-          log(`  ✓ ${g.title}: 1 useful item(s) sent to Saved Messages`);
+          found += 2;
+          log(`  ✓ ${g.title}: 1 serious topic(s) and 1 chit-chat topic(s) sent to Saved Messages`);
         } else {
-          log(`  ${g.title}: nothing useful this time`);
+          history.unshift({
+            time: new Date().toISOString(), group: g.title, n_msgs: 41,
+            overview: "Mostly greetings and jokes, plus one question about a lost student card.",
+            items: [
+              item("low", "Q&A", "Lost student card at the library", "Someone found a student card on level 2; the owner can collect it at the front desk."),
+              chat("Good-morning messages", "The usual greetings and stickers."),
+            ],
+          });
+          found += 2;
+          log(`  ✓ ${g.title}: 1 serious topic(s) and 1 chit-chat topic(s) sent to Saved Messages`);
         }
       }
     }
-    lastMessage = `${found} useful item(s) sent to your Saved Messages`;
+    lastMessage = `${found} topic(s) sent to your Saved Messages`;
     log(`===== Done: ${lastMessage} =====`);
     lastSuccess = new Date().toISOString();
     running = false;

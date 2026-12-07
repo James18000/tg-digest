@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TG Digest — AI picks out what matters in your Telegram groups</title>
-<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Google Gemini to pick out the useful information, and sends you a daily digest in your Saved Messages.">
+<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Google Gemini to summarize everything and sort it into what matters and chit-chat, and sends you a daily digest in your Saved Messages.">
 <style>
   :root { --text: #1d2433; --muted: #5f6778; --line: #e5e8ef; --accent: #3b6cf6; --accent2: #7a5cf6; --soft: #f4f6fa; }
   * { box-sizing: border-box; }
@@ -97,8 +97,8 @@
 <header class="hero"><div class="wrap">
   <div>
     <span class="tag">🤖 Powered by Google Gemini · Free · Nothing to install · Open source</span>
-    <h1>Too many group messages?<br><span>Let AI pick out what matters.</span></h1>
-    <p class="lead">TG Digest reads the Telegram groups you choose, uses AI to find the announcements, deadlines, exams and opportunities that actually matter to you, and sends a daily digest to your own Saved Messages.</p>
+    <h1>Too many group messages?<br><span>Let AI sum it all up for you.</span></h1>
+    <p class="lead">TG Digest reads the Telegram groups you choose, uses AI to summarize everything and sort it into what matters (announcements, deadlines, exams, opportunities) and chit-chat, and sends a daily digest to your own Saved Messages.</p>
     <div class="cta">
       <a class="btn primary" data-app hidden>🚀 Open the app</a>
       <a class="btn second" href="demo.html">▶ Try the live demo</a>
@@ -113,11 +113,12 @@
         <div class="ov">The TA posted the Assignment 3 brief and said midterm grades are out.</div>
         <div class="it">🔴 <b>[Deadline] Assignment 3: binary search tree</b><br>Due Dec 15, 23:59, with a test report. Late work loses 10% per day. <u>[source]</u></div>
         <div class="it">🟡 <b>[Grades] Midterm grades released</b><br>Email the TA with questions before Dec 10. <u>[source]</u></div>
+        <div class="it"><b>💬 Chit-chat</b><br>• <b>Late-night study session</b>: a few people are meeting at the library tonight.</div>
         <div class="time">09:00 ✓✓</div>
       </div>
       <div class="bubble">
         <b>📌 Internships &amp; Jobs Board</b> <span style="color:#9aa1b0;font-size:12px">(214 messages)</span>
-        <div class="ov">Two internship openings and a workshop; the rest was chat and ads.</div>
+        <div class="ov">Two internship openings and a workshop, plus some interview stories.</div>
         <div class="it">🔴 <b>[Job] Software engineering internship, summer 2027</b><br>Applications close Dec 20; referrals offered. <u>[source]</u></div>
         <div class="time">09:00 ✓✓</div>
       </div>
@@ -140,8 +141,9 @@
   <p class="sub">Set it up once. After that it runs by itself every day.</p>
   <div class="feats">
     <div class="feat"><div class="ic">✅</div><b>You choose the groups</b><p>See all your groups and channels, search them, and tick the ones you want the assistant to read.</p></div>
-    <div class="feat"><div class="ic">💬</div><b>Define "useful" in one sentence</b><p>"Exams, internships, anything I need to reply to." The AI filters by your own words, or pick from preset topics.</p></div>
-    <div class="feat"><div class="ic">🚦</div><b>Ranked by importance</b><p>🔴 act soon, 🟡 worth knowing, ⚪ nice to know. Messages about the same thing are merged into one item.</p></div>
+    <div class="feat"><div class="ic">🗂️</div><b>Everything summarized, then sorted</b><p>Every conversation becomes a short topic, split into 📋 important &amp; useful and 💬 chit-chat, so nothing is lost and the serious stuff comes first.</p></div>
+    <div class="feat"><div class="ic">💬</div><b>Say what matters most to you</b><p>"Exams, internships, anything I need to reply to." Topics that match your words get 🔴 and go to the top.</p></div>
+    <div class="feat"><div class="ic">🚦</div><b>Ranked by importance</b><p>🔴 matters to you, 🟡 worth knowing, ⚪ minor. Messages about the same thing are merged into one topic.</p></div>
     <div class="feat"><div class="ic">🔗</div><b>Jump to the source</b><p>Every item links back to the original message, so you can see the full context in one tap.</p></div>
     <div class="feat"><div class="ic">⏰</div><b>Daily digest, on time</b><p>Arrives in Saved Messages at the time you choose, in your time zone. It runs on our server, so your phone and computer can be off.</p></div>
     <div class="feat"><div class="ic">🌐</div><b>Any language in, your language out</b><p>Groups can be in any language. Digests come in the language you pick: English, Chinese, Malay and more.</p></div>
@@ -150,11 +152,11 @@
 
 <section id="how"><div class="wrap">
   <h2>How it works</h2>
-  <p class="sub">It only reads new messages, and stays quiet when there's nothing useful.</p>
+  <p class="sub">It only reads new messages, and stays quiet when a group has nothing new.</p>
   <div class="flow">
     <div class="step"><span class="n">1</span><b>Read new messages</b><p>Uses your own account to read new messages in the groups you chose, including history. No bot needs to join the group.</p></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="n">2</span><b>AI filters and summarizes</b><p>Google Gemini keeps what matches your criteria, merges duplicates, extracts dates, places and links, and ranks each item.</p></div>
+    <div class="step"><span class="n">2</span><b>AI summarizes and sorts</b><p>Google Gemini groups the messages into topics, summarizes each one with its dates, places and links, and sorts them into important &amp; useful or chit-chat.</p></div>
     <div class="arrow">→</div>
     <div class="step"><span class="n">3</span><b>Delivered to Saved Messages</b><p>The digest goes privately to your own Saved Messages, on your phone and computer, with a link to every source.</p></div>
   </div>
@@ -218,7 +220,7 @@
   <pre class="arch">Your chosen groups ──(Telethon: new messages only)──▶ chat log
                                                         │
                                                         ▼
-            Gemini (JSON output): filter · merge · rank · extract links
+            Gemini (JSON output): summarize · sort · rank · extract links
                                                         │
                                                         ▼
             Saved Messages (Telegram)  +  history on the website</pre>
@@ -242,7 +244,7 @@
       <ul>
         <li><b>Your own account</b>: no bot to invite; works in any group you're in, including history</li>
         <li><b>Private delivery</b>: results go only to your own Saved Messages</li>
-        <li><b>Personal criteria</b>: describe what matters in one sentence; AI filters, merges and ranks by it</li>
+        <li><b>Everything, sorted</b>: every topic is summarized and split into important &amp; useful and chit-chat; what you care about most goes first</li>
         <li><b>Zero friction</b>: nothing to install and no API keys. Open the website, scan a QR code, pick your groups</li>
       </ul>
     </div>
