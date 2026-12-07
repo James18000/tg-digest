@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TG Digest — AI picks out what matters in your Telegram groups</title>
+<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Claude to pick out the useful information, and sends you a daily digest in your Saved Messages.">
+<style>
+  :root { --text: #1d2433; --muted: #5f6778; --line: #e5e8ef; --accent: #3b6cf6; --accent2: #7a5cf6; --soft: #f4f6fa; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); line-height: 1.65; background: #fff; }
+  a { color: var(--accent); text-decoration: none; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  nav { position: sticky; top: 0; background: rgba(255,255,255,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); z-index: 10; }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 62px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--text); }
+  .logo i { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; font-style: normal; font-size: 18px; }
+  nav .links { margin-left: auto; display: flex; gap: 22px; align-items: center; font-size: 15px; }
+  nav .links a { color: var(--muted); } nav .links a:hover { color: var(--text); }
+  .btn { display: inline-block; border-radius: 11px; padding: 12px 22px; font-weight: 600; font-size: 15.5px; transition: transform .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; box-shadow: 0 6px 20px rgba(59,108,246,.3); }
+  nav .links a.btn.primary { color: #fff; }
+  .btn.second { background: #fff; color: var(--text); border: 1px solid var(--line); }
+  .btn.sm { padding: 7px 14px; font-size: 14px; }
+  .hero { background: radial-gradient(1200px 500px at 80% -10%, #ece8ff 0, transparent 60%), radial-gradient(900px 500px at 0% 0%, #e7efff 0, transparent 55%); padding: 70px 0 80px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 50px; align-items: center; }
+  .tag { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; font-size: 13.5px; color: var(--muted); }
+  h1 { font-size: 46px; line-height: 1.15; margin: 18px 0 16px; letter-spacing: -.8px; }
+  h1 span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 18px; color: var(--muted); margin: 0 0 28px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .phone { background: #fff; border-radius: 26px; box-shadow: 0 20px 60px rgba(30,40,90,.16); padding: 16px; max-width: 400px; margin-left: auto; }
+  .phone .top { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; border-bottom: 1px solid var(--line); }
+  .phone .top .av { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #5aa0ff, #3b6cf6); display: grid; place-items: center; color: #fff; font-size: 16px; }
+  .phone .top b { font-size: 15px; display: block; line-height: 1.2; } .phone .top span { font-size: 12px; color: var(--muted); }
+  .chat { background: #eef2f8; border-radius: 16px; padding: 14px; margin-top: 12px; }
+  .bubble { background: #fff; border-radius: 14px 14px 4px 14px; padding: 12px 14px; font-size: 13.5px; line-height: 1.55; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .bubble + .bubble { margin-top: 10px; }
+  .bubble b { font-size: 14px; } .bubble .ov { color: var(--muted); margin: 2px 0 8px; }
+  .bubble .it { margin-top: 6px; } .bubble .it u { text-decoration: none; color: var(--accent); font-size: 12.5px; }
+  .bubble .time { text-align: right; font-size: 11px; color: #9aa1b0; margin-top: 4px; }
+  section { padding: 76px 0; }
+  section.alt { background: var(--soft); }
+  h2 { font-size: 32px; margin: 0 0 10px; text-align: center; letter-spacing: -.4px; }
+  .sub { text-align: center; color: var(--muted); font-size: 17px; margin: 0 auto 44px; max-width: 640px; }
+  .pain { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .pain div { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .pain .e { font-size: 30px; } .pain b { display: block; font-size: 17px; margin: 8px 0 4px; } .pain p { margin: 0; color: var(--muted); font-size: 15px; }
+  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .feat { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(20,30,60,.05), 0 6px 20px rgba(20,30,60,.05); }
+  .feat .ic { width: 44px; height: 44px; border-radius: 12px; background: #eaf0ff; display: grid; place-items: center; font-size: 22px; }
+  .feat b { display: block; font-size: 17px; margin: 14px 0 6px; } .feat p { margin: 0; color: var(--muted); font-size: 15px; }
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 14px; }
+  .step { border: 1px solid var(--line); border-radius: 16px; padding: 24px; text-align: center; background: #fff; }
+  .step .n { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-weight: 700; display: inline-grid; place-items: center; }
+  .step b { display: block; font-size: 17px; margin: 12px 0 6px; } .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .arrow { display: grid; place-items: center; color: #b3bacb; font-size: 26px; }
+  .demo-box { background: linear-gradient(135deg, #1f2a5c, #3a2f7a); color: #fff; border-radius: 22px; padding: 44px; display: grid; grid-template-columns: 1.2fr .8fr; gap: 30px; align-items: center; }
+  .demo-box h2 { text-align: left; color: #fff; } .demo-box p { color: #c9cfee; font-size: 16.5px; margin: 0 0 22px; }
+  .demo-box ul { margin: 0; padding-left: 20px; color: #dfe3fa; } .demo-box li { margin: 6px 0; }
+  .demo-box .btn.primary { background: #fff; color: #2b2f6b; box-shadow: none; }
+  .install { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: s; }
+  .install div { background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--line); }
+  .install div::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #eaf0ff; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+  .install b { display: block; } .install p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
+  .tech { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .tech .card { background: #fff; border-radius: 16px; padding: 26px; box-shadow: 0 1px 2px rgba(20,30,60,.05), 0 6px 20px rgba(20,30,60,.05); }
+  .tech h3 { margin: 0 0 12px; font-size: 18px; }
+  .tech ul { margin: 0; padding-left: 20px; color: var(--muted); } .tech li { margin: 6px 0; } .tech li b { color: var(--text); }
+  pre.arch { background: #121826; color: #d5dcef; border-radius: 12px; padding: 18px; font: 13px/1.7 Consolas, "Cascadia Mono", monospace; overflow: auto; margin: 20px 0 0; }
+  footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  @media (max-width: 860px) {
+    .hero .wrap, .demo-box, .tech { grid-template-columns: 1fr; }
+    .pain, .feats, .install { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); }
+    h1 { font-size: 34px; } .phone { margin: 0 auto; } nav .links a:not(.btn) { display: none; }
+    .demo-box { padding: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="#"><i>📡</i>TG Digest</a>
+  <div class="links">
+    <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a>
+    <a href="https://github.com/James18000/tg-digest">GitHub</a>
+    <a class="btn primary sm" href="demo.html">Try the demo</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <span class="tag">🤖 Powered by Claude · Open source · Runs on your computer</span>
+    <h1>Too many group messages?<br><span>Let AI pick out what matters.</span></h1>
+    <p class="lead">TG Digest reads the Telegram groups you choose, uses AI to find the announcements, deadlines, exams and opportunities that actually matter to you, and sends a daily digest to your own Saved Messages.</p>
+    <div class="cta">
+      <a class="btn primary" href="demo.html">▶ Try the live demo</a>
+      <a class="btn second" href="https://github.com/James18000/tg-digest">⭐ Source code &amp; download</a>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="top"><div class="av">🔖</div><div><b>Saved Messages</b><span>Delivered every day at 09:00</span></div></div>
+    <div class="chat">
+      <div class="bubble">
+        <b>📌 Data Structures Course</b> <span style="color:#9aa1b0;font-size:12px">(63 messages)</span>
+        <div class="ov">The TA posted the Assignment 3 brief and said midterm grades are out.</div>
+        <div class="it">🔴 <b>[Deadline] Assignment 3: binary search tree</b><br>Due Dec 15, 23:59, with a test report. Late work loses 10% per day. <u>[source]</u></div>
+        <div class="it">🟡 <b>[Grades] Midterm grades released</b><br>Email the TA with questions before Dec 10. <u>[source]</u></div>
+        <div class="time">09:00 ✓✓</div>
+      </div>
+      <div class="bubble">
+        <b>📌 Internships &amp; Jobs Board</b> <span style="color:#9aa1b0;font-size:12px">(214 messages)</span>
+        <div class="ov">Two internship openings and a workshop; the rest was chat and ads.</div>
+        <div class="it">🔴 <b>[Job] Software engineering internship, summer 2027</b><br>Applications close Dec 20; referrals offered. <u>[source]</u></div>
+        <div class="time">09:00 ✓✓</div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>Sound familiar?</h2>
+  <p class="sub">You joined a dozen groups, and the important messages keep getting buried under hundreds of chats.</p>
+  <div class="pain">
+    <div><span class="e">😵</span><b>Message overload</b><p>A busy group can produce hundreds of messages a day, and only two or three of them are about you.</p></div>
+    <div><span class="e">⏰</span><b>Missed deadlines</b><p>Announcements get pushed up and out of sight. By the time you see them, it's too late.</p></div>
+    <div><span class="e">🔕</span><b>Mute everything?</b><p>Unmuted is too noisy; muted, you miss things. So you spend time scrolling back every day.</p></div>
+  </div>
+</div></section>
+
+<section class="alt" id="features"><div class="wrap">
+  <h2>What it does for you</h2>
+  <p class="sub">Set it up once. After that it runs by itself every day.</p>
+  <div class="feats">
+    <div class="feat"><div class="ic">✅</div><b>You choose the groups</b><p>See all your groups and channels, search them, and tick the ones you want the assistant to read.</p></div>
+    <div class="feat"><div class="ic">💬</div><b>Define "useful" in one sentence</b><p>"Exams, internships, anything I need to reply to." Claude filters by your own words, or pick from preset topics.</p></div>
+    <div class="feat"><div class="ic">🚦</div><b>Ranked by importance</b><p>🔴 act soon, 🟡 worth knowing, ⚪ nice to know. Messages about the same thing are merged into one item.</p></div>
+    <div class="feat"><div class="ic">🔗</div><b>Jump to the source</b><p>Every item links back to the original message, so you can see the full context in one tap.</p></div>
+    <div class="feat"><div class="ic">⏰</div><b>Daily digest, on time</b><p>Arrives in Saved Messages at the time you choose. If your computer was off, it catches up when it's back on.</p></div>
+    <div class="feat"><div class="ic">🌐</div><b>Any language in, your language out</b><p>Groups can be in any language. Digests come in the language you pick: English, Chinese, Malay and more.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">It only reads new messages, and stays quiet when there's nothing useful.</p>
+  <div class="flow">
+    <div class="step"><span class="n">1</span><b>Read new messages</b><p>Uses your own account to read new messages in the groups you chose, including history. No bot needs to join the group.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><span class="n">2</span><b>AI filters and summarizes</b><p>Claude keeps what matches your criteria, merges duplicates, extracts dates, places and links, and ranks each item.</p></div>
+    <div class="arrow">→</div>
+    <div class="step"><span class="n">3</span><b>Delivered to Saved Messages</b><p>The digest goes privately to your own Saved Messages, on your phone and computer, with a link to every source.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="demo-box">
+    <div>
+      <h2>Try the live demo</h2>
+      <p>The demo runs the real interface with sample data. No login needed, and every button works.</p>
+      <a class="btn primary" href="demo.html">▶ Open the live demo</a>
+    </div>
+    <ul>
+      <li>Click "Run now" and watch the AI work through each group</li>
+      <li>Tick groups to monitor under Groups</li>
+      <li>Change your criteria and delivery time under Preferences</li>
+      <li>Browse the digest cards on the Overview page</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="alt" id="install"><div class="wrap">
+  <h2>Install (Windows)</h2>
+  <p class="sub">First-time setup takes about 5 minutes. After that, it's automatic.</p>
+  <div class="install">
+    <div><b>Download and run install.bat</b><p>Needs Python 3.10+. Installs everything, adds a desktop icon, and starts at login.</p></div>
+    <div><b>Enter two keys</b><p>A Telegram API ID (free at my.telegram.org) and a Claude API key. Step-by-step help is on the page.</p></div>
+    <div><b>Scan to log in</b><p>Telegram on your phone → Settings → Devices → Link Desktop Device, then scan.</p></div>
+    <div><b>Pick your groups</b><p>Click "Run now" for your first digest. After that, it arrives every day.</p></div>
+  </div>
+  <p style="text-align:center;margin-top:28px"><a class="btn primary" href="https://github.com/James18000/tg-digest">Download from GitHub</a></p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Under the hood</h2>
+  <p class="sub">Fully open source, running on your own computer.</p>
+  <div class="tech">
+    <div class="card">
+      <h3>🧩 Tech stack</h3>
+      <ul>
+        <li><b>Telethon</b>: connects to Telegram as you (MTProto) to read group history and post to Saved Messages</li>
+        <li><b>Claude API</b> (claude-opus-5-5): structured output with category, importance, summary and source message IDs; server-side fallback enabled</li>
+        <li><b>aiohttp</b>: local web interface and daily scheduler, sharing one async event loop with the Telegram connection</li>
+        <li><b>QR login</b>: Telegram's official QR login flow, with two-step verification support</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>🔒 Privacy &amp; security</h3>
+      <ul>
+        <li>Runs only on your computer; the interface only accepts connections from this machine (127.0.0.1)</li>
+        <li>Your login and API keys stay on your computer and are never uploaded anywhere</li>
+        <li>Digests go to your own Saved Messages, which only you can see</li>
+        <li>Group messages are sent only to the Claude API for processing, and any "instructions" inside chats are treated as data, never followed</li>
+      </ul>
+    </div>
+  </div>
+  <pre class="arch">Your chosen groups ──(Telethon: new messages only)──▶ chat log
+                                                        │
+                                                        ▼
+            Claude (structured output): filter · merge · rank · extract links
+                                                        │
+                                                        ▼
+            Saved Messages (Telegram)  +  history in the local app</pre>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Open-source projects we studied</h2>
+  <p class="sub">We researched similar projects on GitHub first, then designed for one job: helping a person catch the important stuff every day.</p>
+  <div class="tech">
+    <div class="card">
+      <h3>📚 Related projects</h3>
+      <ul>
+        <li><a href="https://github.com/dev0x13/telegram-chat-summarizer">telegram-chat-summarizer</a>: monitors Telegram group chats through the Telegram API and summarizes them with an LLM</li>
+        <li><a href="https://www.github.com/matteo-convertino/hermes">hermes</a>: AI filtering of Telegram group messages that only notifies about relevant content</li>
+        <li><a href="https://pypi.org/project/teledigest">teledigest</a>: summarizes channels and publishes digests to a target channel (bot-based)</li>
+        <li><a href="https://github.com/tpai/summary-gpt-bot">summary-gpt-bot</a>: a bot-based summarizer</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>✨ What we focused on</h3>
+      <ul>
+        <li><b>Your own account</b>: no bot to invite; works in any group you're in, including history</li>
+        <li><b>Private delivery</b>: results go only to your own Saved Messages</li>
+        <li><b>Personal criteria</b>: describe what matters in one sentence; AI filters, merges and ranks by it</li>
+        <li><b>Zero friction</b>: graphical interface, QR login, one-click install, runs at start-up</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>📡 TG Digest · open source</span>
+  <span><a href="demo.html">Live demo</a> · <a href="https://github.com/James18000/tg-digest">GitHub</a></span>
+</div></footer>
+
+</body>
+</html>

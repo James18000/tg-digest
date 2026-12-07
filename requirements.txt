@@ -1,0 +1,6 @@
+anthropic>=2.17
+telethon>=1.40
+aiohttp>=3.9
+qrcode>=7.4
+python-dotenv>=1.0
+pydantic>=2

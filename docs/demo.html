@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TG Digest · Online demo</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --text: #1d2433; --muted: #6b7385; --line: #e5e8ef;
+    --accent: #3b6cf6; --accent-soft: #eaf0ff; --ok: #1f9d55; --ok-soft: #e6f6ed;
+    --warn: #c27c0e; --warn-soft: #fff5e0; --bad: #d64545; --bad-soft: #fdecec;
+    --radius: 14px; --shadow: 0 1px 2px rgba(20,30,60,.05), 0 4px 16px rgba(20,30,60,.05);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.55; }
+  a { color: var(--accent); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .bar { max-width: 1040px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg,#3b6cf6,#7a5cf6);
+          display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; }
+  .brand b { font-size: 17px; display: block; }
+  .brand span { color: var(--muted); font-size: 13px; }
+  nav { margin-left: auto; display: flex; gap: 4px; }
+  nav button { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font: inherit; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-left: 5px; vertical-align: 2px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px; }
+  .page { display: none; } .page.on { display: block; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 18px; }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .card .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; }
+  .stat { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+  .stat .k { color: var(--muted); font-size: 13px; }
+  .stat .v { font-size: 22px; font-weight: 650; margin-top: 4px; }
+  .stat .h { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer;
+         background: var(--accent); color: #fff; transition: filter .15s; }
+  .btn:hover { filter: brightness(1.07); }
+  .btn:disabled { opacity: .5; cursor: default; filter: none; }
+  .btn.ghost { background: var(--accent-soft); color: var(--accent); }
+  .btn.plain { background: #f0f2f6; color: var(--text); }
+  .btn.danger { background: var(--bad-soft); color: var(--bad); }
+  .btn.big { padding: 13px 26px; font-size: 16px; }
+  label.f { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  input[type=text], input[type=password], input[type=time], input[type=number], textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fbfcfe; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  textarea { min-height: 110px; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; margin-top: 12px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); } .msg.bad { background: var(--bad-soft); color: var(--bad); }
+  .checklist { list-style: none; padding: 0; margin: 0; }
+  .checklist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .checklist li:first-child { border-top: 0; }
+  .checklist .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; flex: none;
+                   background: #eef0f5; color: var(--muted); font-weight: 700; }
+  .checklist li.done .ic { background: var(--ok-soft); color: var(--ok); }
+  .checklist li .t { flex: 1; } .checklist li.done .t { color: var(--muted); }
+  .log { background: #121826; color: #d5dcef; border-radius: 10px; padding: 14px 16px; font: 12.5px/1.6 Consolas, "Cascadia Mono", monospace;
+         height: 220px; overflow: auto; white-space: pre-wrap; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.off { background: #eef0f5; color: var(--muted); }
+  .pill.run { background: var(--warn-soft); color: var(--warn); }
+  .digest { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 14px; }
+  .digest .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .digest .top b { font-size: 15.5px; } .digest .top span { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .digest .ov { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+  .item { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .item .lv { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex: none; }
+  .lv.high { background: var(--bad); } .lv.medium { background: #e6a700; } .lv.low { background: #b8bfcc; }
+  .item .cat { font-size: 12px; background: #f0f2f6; color: var(--muted); padding: 1px 8px; border-radius: 6px; margin-right: 6px; }
+  .item .ti { font-weight: 600; } .item .su { font-size: 14px; color: #3b4357; }
+  .item a { font-size: 13px; margin-left: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .groups { max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
+  .g { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+  .g:first-child { border-top: 0; } .g:hover { background: #f8f9fc; }
+  .g input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .g .n { flex: 1; } .g .kind { font-size: 12px; color: var(--muted); background: #f0f2f6; border-radius: 6px; padding: 1px 8px; }
+  .g .u { font-size: 12px; color: var(--accent); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: #cfd5e1; border-radius: 99px; cursor: pointer; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--accent); } .switch input:checked + span::after { left: 23px; }
+  .tabs2 { display: inline-flex; background: #f0f2f6; border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+  .tabs2 button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; font: inherit; cursor: pointer; color: var(--muted); }
+  .tabs2 button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .qr { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .qr .box { width: 220px; height: 220px; border: 1px solid var(--line); border-radius: 12px; display: grid; place-items: center; background: #fff; padding: 8px; }
+  .qr .box svg { width: 100%; height: 100%; }
+  .qr ol { margin: 0; padding-left: 20px; color: #3b4357; } .qr li { margin: 4px 0; }
+  details.help { background: #f8f9fc; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 14px; }
+  details.help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  details.help ol { margin: 8px 0 0; padding-left: 20px; }
+  .who { display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  @media (max-width: 760px) { .grid3, .two { grid-template-columns: 1fr; } nav button { padding: 8px 9px; } .brand span { display: none; } }
+</style>
+</head>
+<body>
+<div style="background:linear-gradient(90deg,#3b6cf6,#7a5cf6);color:#fff;text-align:center;padding:9px 16px;font-size:14px">🧪 Online demo · sample data, every button works. Try "Run now" · <a href="./" style="color:#fff;font-weight:600">Back to overview</a> · <a href="https://github.com/James18000/tg-digest" style="color:#fff;font-weight:600">Get the real app →</a></div>
+<header>
+  <div class="bar">
+    <div class="logo">📡</div>
+    <div class="brand"><b>TG Digest</b><span>AI filters your Telegram groups · daily digest to Saved Messages</span></div>
+    <nav>
+      <button data-page="home" class="on">Overview</button>
+      <button data-page="groups">Groups</button>
+      <button data-page="prefs">Preferences</button>
+      <button data-page="account">Account<i class="dot" id="acctDot" hidden></i></button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- Overview -->
+  <section class="page on" id="page-home">
+    <div class="card" id="setupCard" hidden>
+      <h2>👋 Welcome! Finish these steps to get started</h2>
+      <p class="sub">You only do this once. After that the app runs in the background every day.</p>
+      <ul class="checklist" id="checklist"></ul>
+    </div>
+
+    <div class="grid3">
+      <div class="stat"><div class="k">Next daily digest</div><div class="v" id="sNext">—</div><div class="h" id="sNextH"></div></div>
+      <div class="stat"><div class="k">Last successful digest</div><div class="v" id="sLast">—</div><div class="h" id="sLastH"></div></div>
+      <div class="stat"><div class="k">Groups monitored</div><div class="v" id="sGroups">0</div><div class="h" id="sGroupsH"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between">
+        <div>
+          <h2>Run a digest now <span class="pill" id="runPill"></span></h2>
+          <p class="sub" style="margin:0">Reads new messages in your selected groups, lets Claude pick out what's useful, and sends it to your Saved Messages.</p>
+        </div>
+        <button class="btn big" id="runBtn">▶ Run now</button>
+      </div>
+      <div class="msg" id="runMsg"></div>
+      <details style="margin-top:14px" id="logBox"><summary style="cursor:pointer;color:var(--muted)">Activity log</summary>
+        <div class="log" id="log" style="margin-top:10px"></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Recent useful information</h2>
+      <p class="sub">These were also sent to your Telegram Saved Messages. Click "Source" to jump to the original message in the group.</p>
+      <div id="history"><div class="empty">Nothing yet. Finish setup, then click "Run now".</div></div>
+    </div>
+  </section>
+
+  <!-- Groups -->
+  <section class="page" id="page-groups">
+    <div class="card">
+      <h2>Choose the groups to monitor</h2>
+      <p class="sub">Tick the groups or channels you want the assistant to read for you, then click Save.</p>
+      <div class="row">
+        <input type="text" id="gSearch" placeholder="🔍 Search groups" style="flex:1; min-width: 200px">
+        <button class="btn plain" id="gReload">Refresh</button>
+        <button class="btn" id="gSave">Save (<span id="gCount">0</span> selected)</button>
+      </div>
+      <div class="msg" id="gMsg"></div>
+      <div class="groups" id="gList"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+
+  <!-- Preferences -->
+  <section class="page" id="page-prefs">
+    <div class="card">
+      <h2>What counts as useful to you?</h2>
+      <p class="sub">Describe it in plain words. Claude filters your groups by this. Click the tags below to add common topics.</p>
+      <textarea id="pInterests"></textarea>
+      <div class="chips" id="chips"></div>
+
+      <div class="two">
+        <div>
+          <label class="f">Daily digest time</label>
+          <div class="row">
+            <input type="time" id="pTime" style="width: 150px">
+            <label class="switch"><input type="checkbox" id="pEnabled"><span></span></label>
+            <span id="pEnabledText"></span>
+          </div>
+          <div class="hint">If your computer is off or asleep at that time, it runs as soon as it's back on.</div>
+        </div>
+        <div>
+          <label class="f">Summary language</label>
+          <select id="pLang"></select>
+          <div class="hint">Digests are written in this language, whatever language the group uses.</div>
+        </div>
+      </div>
+
+      <label class="f">On a group's first digest, look back this many hours</label>
+      <input type="number" id="pLookback" min="1" max="168" style="width: 150px">
+
+      <div style="margin-top: 20px"><button class="btn" id="pSave">Save preferences</button></div>
+      <div class="msg" id="pMsg"></div>
+    </div>
+  </section>
+
+  <!-- Account -->
+  <section class="page" id="page-account">
+    <div class="card">
+      <h2>① Telegram API credentials</h2>
+      <p class="sub">The app needs these to connect to Telegram. Anyone can get them for free in a couple of minutes.</p>
+      <div id="apiState"></div>
+      <div class="row" style="align-items: flex-start">
+        <div style="flex: 1; min-width: 160px"><label class="f">API ID</label><input type="text" id="aId" placeholder="e.g. 12345678" autocomplete="off"></div>
+        <div style="flex: 2; min-width: 240px"><label class="f">API hash</label><input type="text" id="aHash" placeholder="32 letters and digits" autocomplete="off"></div>
+      </div>
+      <details class="help"><summary>How do I get them? (about 2 minutes)</summary>
+        <ol>
+          <li>Open <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> and enter your phone number with country code. Telegram sends you a login code.</li>
+          <li>After logging in, click <b>API development tools</b>.</li>
+          <li>Fill in any App title and Short name (e.g. <code>tgdigest</code>), choose Platform <b>Desktop</b>, and click Create application.</li>
+          <li>Copy <b>App api_id</b> and <b>App api_hash</b> into the two boxes above.</li>
+        </ol>
+      </details>
+      <div style="margin-top: 14px"><button class="btn" id="aSave">Save</button></div>
+      <div class="msg" id="aMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>② Claude API key</h2>
+      <p class="sub">Lets Claude read and summarize your group messages. Billed by usage to your Claude Console account.</p>
+      <div id="keyState"></div>
+      <label class="f">API key</label>
+      <input type="password" id="cKey" placeholder="sk-ant-..." autocomplete="off">
+      <details class="help"><summary>How do I get one?</summary>
+        <ol>
+          <li>Open <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com/settings/keys</a> and sign up or log in to the Claude Console (a separate account from claude.ai).</li>
+          <li>Click <b>Create Key</b> and paste the key (it starts with <code>sk-ant-</code>) above.</li>
+          <li>New accounts need to add a small amount of credit under <b>Billing</b> before the key works.</li>
+        </ol>
+      </details>
+      <div style="margin-top: 14px"><button class="btn" id="cSave">Verify and save</button></div>
+      <div class="msg" id="cMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>③ Log in to Telegram</h2>
+      <p class="sub">Log in with your own account so the assistant can read your groups and send digests to your Saved Messages.</p>
+      <div id="loginArea"></div>
+      <div class="msg" id="lMsg"></div>
+    </div>
+  </section>
+</main>
+
+<script src="mock.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S = null, page = "home", loginMode = "qr", dialogs = [], dialogsLoaded = false, prefsLoaded = false, histCount = -1;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-TGD": "1" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("Request failed (" + r.status + ")"));
+  return j;
+}
+function show(id, text, ok = true) { const m = $(id); m.textContent = text; m.className = "msg show " + (ok ? "ok" : "bad"); if (ok) setTimeout(() => m.className = "msg", 4000); }
+function fmt(iso) { if (!iso) return "—"; const d = new Date(iso); const t = d.toTimeString().slice(0, 5);
+  const today = new Date(); const diff = Math.round((new Date(d.toDateString()) - new Date(today.toDateString())) / 864e5);
+  return (diff === 0 ? "Today " : diff === 1 ? "Tomorrow " : diff === -1 ? "Yesterday " : MONTHS[d.getMonth()] + " " + d.getDate() + ", ") + t; }
+
+// ---------- navigation ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.page));
+function go(p) {
+  page = p;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.page === p));
+  document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "page-" + p));
+  if (p === "groups" && !dialogsLoaded) loadDialogs();
+  if (p === "prefs" && !prefsLoaded) loadPrefs();
+  window.scrollTo(0, 0);
+}
+
+// ---------- status ----------
+async function refresh() {
+  try { S = await api("/api/status"); } catch { return; }
+  renderHome(); renderAccount();
+}
+function setupSteps() {
+  return [
+    { done: S.tg_api, text: "Enter your Telegram API credentials", page: "account" },
+    { done: !!S.claude_key, text: "Enter your Claude API key", page: "account" },
+    { done: !!S.me, text: "Log in to Telegram", page: "account" },
+    { done: S.groups > 0, text: "Choose the groups to monitor", page: "groups" },
+  ];
+}
+function renderHome() {
+  const steps = setupSteps(), allDone = steps.every(s => s.done);
+  $("setupCard").hidden = allDone;
+  $("acctDot").hidden = !!(S.tg_api && S.claude_key && S.me);
+  $("checklist").innerHTML = steps.map((s, i) => `<li class="${s.done ? "done" : ""}"><span class="ic">${s.done ? "✓" : i + 1}</span>
+    <span class="t">${s.text}</span>${s.done ? "" : `<button class="btn ghost" onclick="go('${s.page}')">Set up</button>`}</li>`).join("");
+
+  $("sNext").textContent = !allDone ? "—" : S.enabled ? (S.next_run_overdue ? "Running soon" : fmt(S.next_run)) : "Paused";
+  $("sNextH").textContent = !allDone ? "Starts after setup" : S.enabled ? `Every day at ${S.daily_time}` : "Turn it on in Preferences";
+  $("sLast").textContent = fmt(S.last_success);
+  $("sLastH").textContent = S.last_result === "error" ? "⚠ The last run had an error. See the activity log." : "";
+  $("sGroups").textContent = S.groups;
+  $("sGroupsH").innerHTML = `<a href="#" onclick="go('groups');return false">Manage groups →</a>`;
+
+  const pill = $("runPill");
+  if (S.running) { pill.className = "pill run"; pill.textContent = "Running…"; }
+  else if (!allDone) { pill.className = "pill off"; pill.textContent = "Setup not finished"; }
+  else if (S.enabled) { pill.className = "pill ok"; pill.textContent = "Daily digest on"; }
+  else { pill.className = "pill off"; pill.textContent = "Daily digest paused"; }
+  $("runBtn").disabled = S.running || !allDone;
+  $("runBtn").textContent = S.running ? "⏳ Running…" : "▶ Run now";
+
+  const log = $("log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.textContent = S.logs.join("\n") || "No activity yet";
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  if (S.running) $("logBox").open = true;
+}
+$("runBtn").onclick = async () => {
+  try { await api("/api/run", {}); show("runMsg", "Started. Results will appear below and in your Saved Messages."); $("logBox").open = true; refresh(); }
+  catch (e) { show("runMsg", e.message, false); }
+};
+
+// ---------- history ----------
+async function loadHistory() {
+  let h; try { h = await api("/api/history"); } catch { return; }
+  if (h.length === histCount) return; histCount = h.length;
+  if (!h.length) return;
+  $("history").innerHTML = h.map(d => `<div class="digest">
+    <div class="top"><b>📌 ${esc(d.group)}</b><span>${fmt(d.time)} · ${d.n_msgs} messages</span></div>
+    <div class="ov">${esc(d.overview)}</div>
+    ${["high", "medium", "low"].flatMap(lv => d.items.filter(i => i.importance === lv)).map(i => `<div class="item"><span class="lv ${i.importance}"></span>
+      <div><span class="cat">${esc(i.category)}</span><span class="ti">${esc(i.title)}</span>
+      <div class="su">${esc(i.summary)}${(i.links || []).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">Source ↗</a>`).join("")}</div></div></div>`).join("")}
+  </div>`).join("");
+}
+
+// ---------- account ----------
+function renderAccount() {
+  $("apiState").innerHTML = S.tg_api ? `<div class="pill ok">✓ Saved (API ID ${esc(S.tg_api_id)}). Enter new values to change them.</div>` : "";
+  if (S.tg_error) $("apiState").innerHTML += `<div class="msg show bad">${esc(S.tg_error)}</div>`;
+  $("keyState").innerHTML = S.claude_key ? `<div class="pill ok">✓ Saved (${esc(S.claude_key)}). Enter a new key to change it.</div>` : "";
+  renderLogin();
+}
+let loginKey = "";
+function renderLogin() {
+  const area = $("loginArea"), L = S.login || {};
+  let key, html;
+  if (!S.tg_api) { key = "noapi"; html = `<div class="hint">Finish step ① Telegram API credentials first.</div>`; }
+  else if (S.me) {
+    key = "me:" + S.me.name;
+    html = `<div class="row" style="justify-content: space-between"><div class="who"><div class="avatar">${esc((S.me.name || "?")[0])}</div>
+      <div><b>${esc(S.me.name)}</b><div class="hint" style="margin:0">${S.me.username ? "@" + esc(S.me.username) + " · " : ""}logged in</div></div></div>
+      <button class="btn danger" onclick="logout()">Log out</button></div>`;
+  } else if (L.stage === "need_password") {
+    key = "pw";
+    html = `<p>Your account has <b>two-step verification</b> on. Enter the password you set in Telegram:</p>
+      <div class="row"><input type="password" id="lPw" placeholder="Two-step verification password" style="max-width: 300px"><button class="btn" onclick="sendPw()">Log in</button></div>`;
+  } else if (L.stage === "code_sent") {
+    key = "code";
+    html = `<p>We sent a login code to your Telegram app (not by SMS). Enter it here:</p>
+      <div class="row"><input type="text" id="lCode" placeholder="5-digit code" style="max-width: 200px" inputmode="numeric"><button class="btn" onclick="sendCode()">Log in</button>
+      <button class="btn plain" onclick="cancelLogin()">Back</button></div>`;
+  } else if (L.stage === "qr" || L.stage === "qr_loading") {
+    key = "qr:" + (L.svg ? L.svg.length + L.svg.slice(-80) : "loading");
+    html = `<div class="qr"><div class="box">${L.svg || "Generating…"}</div>
+      <ol><li>Open <b>Telegram</b> on your phone</li><li>Go to <b>Settings → Devices → Link Desktop Device</b></li>
+      <li>Scan the QR code on the left</li><li>This page continues automatically (the code refreshes by itself)</li></ol></div>
+      <div style="margin-top: 12px"><button class="btn plain" onclick="cancelLogin()">Cancel</button></div>`;
+  } else {
+    key = "idle:" + loginMode + (L.error || "");
+    html = `<div class="tabs2"><button class="${loginMode === "qr" ? "on" : ""}" onclick="loginMode='qr';renderLogin()">QR code (recommended)</button>
+      <button class="${loginMode === "phone" ? "on" : ""}" onclick="loginMode='phone';renderLogin()">Phone number</button></div>
+      ${L.error ? `<div class="msg show bad" style="margin: 0 0 12px">${esc(L.error)}</div>` : ""}
+      ${loginMode === "qr" ? `<button class="btn" onclick="startQr()">Show login QR code</button>`
+        : `<div class="row"><input type="text" id="lPhone" placeholder="+60123456789" style="max-width: 260px"><button class="btn" onclick="sendPhone()">Send login code</button></div>
+           <div class="hint">Include your country code, e.g. +60 for Malaysia, +1 for the US.</div>`}`;
+  }
+  if (key !== loginKey) { area.innerHTML = html; loginKey = key; }
+}
+async function act(fn, msgId = "lMsg") { try { await fn(); await refresh(); } catch (e) { show(msgId, e.message, false); } }
+const startQr = () => act(() => api("/api/login/qr", {}));
+const cancelLogin = () => act(() => api("/api/login/cancel", {}));
+const sendPhone = () => act(() => api("/api/login/phone", { phone: $("lPhone").value }));
+const sendCode = () => act(() => api("/api/login/code", { code: $("lCode").value }));
+const sendPw = () => act(() => api("/api/login/password", { password: $("lPw").value }));
+const logout = () => { if (confirm("Log out of Telegram? Daily digests will stop.")) act(() => api("/api/logout", {})); };
+
+$("aSave").onclick = () => act(async () => {
+  await api("/api/credentials", { api_id: $("aId").value, api_hash: $("aHash").value });
+  $("aId").value = $("aHash").value = ""; show("aMsg", "Saved ✓");
+}, "aMsg");
+$("cSave").onclick = () => act(async () => {
+  $("cSave").disabled = true;
+  try { await api("/api/credentials", { claude_key: $("cKey").value }); $("cKey").value = ""; show("cMsg", "Verified and saved ✓"); }
+  finally { $("cSave").disabled = false; }
+}, "cMsg");
+
+// ---------- groups ----------
+async function loadDialogs() {
+  $("gList").innerHTML = `<div class="empty">Loading…</div>`;
+  try { dialogs = (await api("/api/dialogs")).dialogs; dialogsLoaded = true; renderDialogs(); }
+  catch (e) { $("gList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderDialogs() {
+  const q = $("gSearch").value.trim().toLowerCase();
+  const list = dialogs.filter(d => !q || d.title.toLowerCase().includes(q));
+  $("gCount").textContent = dialogs.filter(d => d.selected).length;
+  $("gList").innerHTML = list.length ? list.map(d => `<label class="g"><input type="checkbox" data-id="${d.id}" ${d.selected ? "checked" : ""}>
+    <span class="n">${esc(d.title)}</span>${d.unread ? `<span class="u">${d.unread} unread</span>` : ""}<span class="kind">${esc(d.kind)}</span></label>`).join("")
+    : `<div class="empty">No groups found</div>`;
+  $("gList").querySelectorAll("input").forEach(cb => cb.onchange = () => {
+    dialogs.find(d => String(d.id) === cb.dataset.id).selected = cb.checked;
+    $("gCount").textContent = dialogs.filter(d => d.selected).length;
+  });
+}
+$("gSearch").oninput = renderDialogs;
+$("gReload").onclick = loadDialogs;
+$("gSave").onclick = () => act(async () => {
+  await api("/api/config", { groups: dialogs.filter(d => d.selected).map(d => ({ id: d.id, title: d.title })) });
+  show("gMsg", "Saved ✓ Go back to Overview and click \"Run now\" to try it.");
+}, "gMsg");
+
+// ---------- preferences ----------
+const PRESETS = ["Assignments and exam schedules", "Announcements from teachers or admins", "Deadlines and schedules", "Events and meetings",
+  "Internships and job openings", "Useful links, files and resources", "Things I need to reply to or act on", "Price changes and deals", "Key decisions and conclusions"];
+$("chips").innerHTML = PRESETS.map(p => `<button class="chip">+ ${p}</button>`).join("");
+$("chips").querySelectorAll(".chip").forEach((c, i) => c.onclick = () => {
+  const t = $("pInterests"); t.value = (t.value.trim() ? t.value.trim().replace(/[.]$/, "") + ", " : "") + PRESETS[i] + ".";
+});
+async function loadPrefs() {
+  const c = await api("/api/config");
+  $("pInterests").value = c.interests; $("pTime").value = c.daily_time; $("pEnabled").checked = c.enabled;
+  $("pLookback").value = c.lookback_hours;
+  $("pLang").innerHTML = (c.languages || [c.summary_language]).map(l => `<option ${l === c.summary_language ? "selected" : ""}>${esc(l)}</option>`).join("");
+  prefsLoaded = true; enabledText();
+}
+const enabledText = () => $("pEnabledText").textContent = $("pEnabled").checked ? "Daily digest: on" : "Daily digest: off";
+$("pEnabled").onchange = enabledText;
+$("pSave").onclick = () => act(async () => {
+  await api("/api/config", { interests: $("pInterests").value, daily_time: $("pTime").value, enabled: $("pEnabled").checked,
+    lookback_hours: Number($("pLookback").value) || 24, summary_language: $("pLang").value });
+  show("pMsg", "Saved ✓");
+}, "pMsg");
+
+// ---------- start ----------
+refresh();
+loadHistory();
+setInterval(refresh, 2000);
+setInterval(loadHistory, 5000);
+</script>
+</body>
+</html>
