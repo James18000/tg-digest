@@ -4,160 +4,274 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TG Digest · Online demo</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='11' fill='%231C2340'/><rect x='8' y='22' width='24' height='8' rx='3' fill='%23FFE45E' transform='rotate(-6 20 26)'/><path d='M9 19 30 10l-6 21-5-8z' fill='white'/></svg>">
+<meta name="theme-color" content="#F6F7FA">
 <style>
   :root {
-    --bg: #f4f6fa; --card: #fff; --text: #1d2433; --muted: #6b7385; --line: #e5e8ef;
-    --accent: #3b6cf6; --accent-soft: #eaf0ff; --ok: #1f9d55; --ok-soft: #e6f6ed;
-    --warn: #b06f08; --warn-soft: #fff5e0; --bad: #d64545; --bad-soft: #fdecec;
-    --radius: 14px; --shadow: 0 1px 2px rgba(20,30,60,.05), 0 4px 16px rgba(20,30,60,.05);
+    --ink: #1C2340; --ink-2: #2E3866; --paper: #F6F7FA; --card: #FFFFFF; --graphite: #5B6275; --rule: #E2E5EE;
+    --hl: #FFE45E; --hl-soft: #FFF6C2; --pen: #C42F3C; --pen-soft: #FBEBEC; --link: #2B63D9; --amber: #D99A00;
+    --ok: #1C7C4A; --ok-soft: #E4F4EA; --warn: #9A6200; --warn-soft: #FFF3D9;
+    --display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+    --body: "Instrument Sans", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans", sans-serif;
+    --r-s: 8px; --r-m: 12px; --r-l: 18px;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-         background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.55; }
-  a { color: var(--accent); }
-  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-  .bar { max-width: 1040px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
-  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg,#3b6cf6,#7a5cf6);
-          display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; }
-  .brand b { font-size: 17px; display: block; }
-  .brand span { color: var(--muted); font-size: 13px; }
-  nav { margin-left: auto; display: flex; gap: 4px; }
-  nav button { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font: inherit; color: var(--muted); cursor: pointer; }
-  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  nav button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-left: 5px; vertical-align: 2px; }
-  main { max-width: 1040px; margin: 0 auto; padding: 24px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--body); background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  h1, h2, h3 { font-family: var(--display); letter-spacing: -.01em; }
+
+  /* header */
+  body > header { background: rgba(246,247,250,.92); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--rule); }
+  .bar { max-width: 760px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 36px; height: 36px; flex: none; }
+  .brand b { font-family: var(--display); font-size: 19px; font-weight: 750; display: block; line-height: 1.1; }
+  .brand span { color: var(--graphite); font-size: 13px; white-space: nowrap; }
+  nav { margin-left: auto; display: flex; gap: 2px; }
+  nav button { border: 0; background: none; padding: 8px 12px; border-radius: var(--r-s); font: inherit; font-size: 15px; color: var(--graphite);
+               cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 40px; position: relative; }
+  nav button:hover { color: var(--ink); }
+  nav button.on { color: var(--ink); font-weight: 650; }
+  nav button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 5px; background: var(--hl); border-radius: 3px; z-index: -1; }
+  nav button .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pen); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 20px 40px; }
   .page { display: none; } .page.on { display: block; }
-  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 18px; }
-  .card h2 { font-size: 16px; margin: 0 0 4px; }
-  .card .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; }
-  .card.alert { border-left: 4px solid var(--bad); }
-  .card.note { border-left: 4px solid var(--warn); }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; }
-  .stat { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
-  .stat .k { color: var(--muted); font-size: 13px; }
-  .stat .v { font-size: 22px; font-weight: 650; margin-top: 4px; }
-  .stat .h { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-  .stat .h.bad { color: var(--bad); }
-  .btn { border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer;
-         background: var(--accent); color: #fff; transition: filter .15s; }
-  .btn:hover { filter: brightness(1.07); }
-  .btn:disabled { opacity: .5; cursor: default; filter: none; }
-  .btn.ghost { background: var(--accent-soft); color: var(--accent); }
-  .btn.plain { background: #f0f2f6; color: var(--text); }
-  .btn.danger { background: var(--bad-soft); color: var(--bad); }
-  .btn.big { padding: 13px 26px; font-size: 16px; }
-  label.f { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+
+  /* shared blocks */
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r-l); padding: 22px 24px; margin-bottom: 16px; }
+  .card h2 { font-size: 20px; margin: 0 0 4px; }
+  .card .sub { color: var(--graphite); font-size: 14.5px; margin: 0 0 16px; }
+  .notice { border-left: 4px solid var(--pen); background: var(--card); border-radius: 0 var(--r-m) var(--r-m) 0; padding: 16px 20px; margin-bottom: 16px; }
+  .notice.amber { border-color: var(--amber); }
+  .notice h2 { font-size: 18px; margin: 0 0 4px; }
+  .notice .sub { color: var(--graphite); font-size: 14.5px; margin: 0 0 12px; }
+  .btn { border: 0; border-radius: var(--r-m); padding: 10px 18px; min-height: 44px; font: inherit; font-weight: 650; cursor: pointer;
+         background: var(--ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s; }
+  .btn:hover { background: var(--ink-2); } .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; background: var(--ink); }
+  .btn.ghost { background: var(--hl); color: var(--ink); } .btn.ghost:hover { background: #FFDB2E; }
+  .btn.plain { background: #EBEDF3; color: var(--ink); } .btn.plain:hover { background: #E1E4EC; }
+  .btn.danger { background: var(--pen-soft); color: var(--pen); }
+  .btn.big { padding: 12px 22px; font-size: 16px; }
+  label.f { display: block; font-weight: 650; font-size: 14.5px; margin: 18px 0 6px; }
   input[type=text], input[type=password], input[type=tel], input[type=time], input[type=number], textarea, select {
-    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fbfcfe; }
-  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #D3D7E2; border-radius: var(--r-m); font: inherit; font-size: 16px;
+    background: #fff; color: var(--ink); }
+  input:focus, textarea:focus, select:focus { outline: 3px solid rgba(43,99,217,.25); border-color: var(--link); }
   textarea { min-height: 110px; resize: vertical; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; margin-top: 12px; display: none; }
+  .hint { color: var(--graphite); font-size: 13.5px; margin-top: 6px; }
+  .msg { padding: 10px 14px; border-radius: var(--r-m); font-size: 14.5px; margin-top: 12px; display: none; }
   .msg.show { display: block; }
-  .msg.ok { background: var(--ok-soft); color: var(--ok); } .msg.bad { background: var(--bad-soft); color: var(--bad); }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); } .msg.bad { background: var(--pen-soft); color: var(--pen); }
+  .empty { text-align: center; color: var(--graphite); padding: 36px 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.off { background: #ECEEF3; color: var(--graphite); }
+  .pill.run { background: var(--warn-soft); color: var(--warn); } .pill.bad { background: var(--pen-soft); color: var(--pen); }
   .checklist { list-style: none; padding: 0; margin: 0; }
-  .checklist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .checklist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
   .checklist li:first-child { border-top: 0; }
-  .checklist .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; flex: none;
-                   background: #eef0f5; color: var(--muted); font-weight: 700; }
+  .checklist .ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; flex: none;
+                   background: #ECEEF3; color: var(--graphite); font-weight: 700; }
   .checklist li.done .ic { background: var(--ok-soft); color: var(--ok); }
-  .checklist li .t { flex: 1; } .checklist li.done .t { color: var(--muted); }
-  .log { background: #121826; color: #d5dcef; border-radius: 10px; padding: 14px 16px; font: 12.5px/1.6 Consolas, "Cascadia Mono", monospace;
-         height: 220px; overflow: auto; white-space: pre-wrap; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; }
-  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.off { background: #eef0f5; color: var(--muted); }
-  .pill.run { background: var(--warn-soft); color: var(--warn); } .pill.bad { background: var(--bad-soft); color: var(--bad); }
-  .digest { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 14px; }
-  .digest .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-  .digest .top b { font-size: 15.5px; } .digest .top span { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .digest .ov { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
-  .item { display: flex; gap: 9px; padding: 4px 0; font-size: 14.5px; line-height: 1.45; }
-  .item .lv { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; flex: none; }
-  .lv.high { background: var(--bad); } .lv.medium { background: #e6a700; } .lv.low { background: #b8bfcc; }
-  .item .cat { font-size: 12px; background: #f0f2f6; color: var(--muted); padding: 1px 8px; border-radius: 6px; margin-right: 6px; }
-  .digest .sec { font-weight: 650; font-size: 13.5px; margin: 12px 0 2px; }
-  .item .ti { font-weight: 650; color: #111827; } .item a.ti { color: var(--accent); text-decoration: none; }
-  .item a.ti:hover { text-decoration: underline; } .item .su { color: #3b4357; } .item .su b { color: #111827; }
-  .chat { font-size: 14px; color: var(--muted); margin-top: 10px; } .chat b { color: #3b4357; }
-  .langpick { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--muted); }
-  .langpick select { width: auto; padding: 6px 10px; }
-  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
-  .person { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
-  .pav { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700;
-         display: grid; place-items: center; flex: none; font-size: 13px; }
-  .pmeta { font-size: 12px; color: var(--muted); margin-left: 6px; }
-  .hit { padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; }
-  .hit .why { font-size: 12px; color: var(--accent); margin-left: 4px; }
-  .hit a, .person a, .ev a { font-size: 13px; margin-left: 6px; }
-  .ev { padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; }
-  .ev .when { color: var(--accent); font-weight: 600; margin-right: 6px; }
-  .mchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .mchip { font-size: 12.5px; border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; text-decoration: none; color: inherit; }
-  .quote { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: #f7f8fb; font-size: 14px; border-radius: 0 8px 8px 0; }
-  .digest.mention { border-color: var(--accent); }
-  .digest .tag { font-size: 11.5px; background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 1px 7px; margin-left: 6px; }
-  .vote { margin-top: 10px; display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
-  .vote button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 2px 10px; cursor: pointer; font: inherit; }
-  .vote button.on { border-color: var(--accent); background: var(--accent-soft); }
-  .answer { margin-top: 12px; padding: 12px 14px; background: #f7f8fb; border-radius: 10px; white-space: pre-wrap; font-size: 14.5px; }
-  .answer a { font-size: 13px; margin-right: 8px; }
-  .toggles label { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14.5px; }
-  .groups { max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
-  .g { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
-  .g:first-child { border-top: 0; } .g:hover { background: #f8f9fc; }
-  .g input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .checklist li .t { flex: 1; } .checklist li.done .t { color: var(--graphite); }
+
+  /* highlighter: the AI's **key facts** */
+  .hlt b, b.hl { font-weight: 650; padding: 0 .18em; margin: 0 -.06em; border-radius: .35em .2em .4em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    background: linear-gradient(100deg, rgba(255,228,94,.15) 0%, var(--hl) 6%, var(--hl) 94%, rgba(255,228,94,.3) 100%) no-repeat 0 60% / 100% 78%; }
+  .swipe .hlt b { animation: swipe .55s cubic-bezier(.3,.7,.2,1) both; animation-delay: calc(var(--n, 0) * 90ms + 250ms); }
+  @keyframes swipe { from { background-size: 0% 78%; } to { background-size: 100% 78%; } }
+
+  /* ask bar */
+  .ask { display: flex; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--ink); border-radius: 16px; padding: 6px 6px 6px 14px;
+         box-shadow: 0 3px 0 var(--ink); }
+  .ask:focus-within { box-shadow: 0 3px 0 var(--ink), 0 0 0 4px rgba(255,228,94,.7); }
+  .ask > svg { color: var(--graphite); }
+  .ask input { border: 0; outline: 0; padding: 8px 4px; min-width: 0; flex: 1; background: transparent; }
+  .ask input:focus { outline: 0; }
+  .ask select { width: auto; border: 0; background: #F0F1F5; min-height: 40px; padding: 6px 8px; font-size: 14px; }
+  .ask .btn { min-height: 40px; padding: 8px 16px; border-radius: 11px; }
+  .answer { margin-top: 12px; padding: 14px 16px; background: #fff; border: 1px solid var(--rule); border-left: 4px solid var(--hl);
+            border-radius: 0 var(--r-m) var(--r-m) 0; white-space: pre-wrap; font-size: 15.5px; }
+  .answer .src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; white-space: normal; }
+  .answer.loading { color: var(--graphite); }
+
+  /* status strip */
+  .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px 18px; align-items: end; margin: 22px 0 4px;
+            padding: 14px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .st { min-width: 0; }
+  .st .k { display: block; color: var(--graphite); font-size: 13px; }
+  .st b { display: block; font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+  .st .h { display: block; color: var(--graphite); font-size: 12.5px; min-height: 1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .h.bad { color: var(--pen); white-space: normal; }
+  .runbox { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .runbox select { width: auto; min-height: 44px; font-size: 14px; }
+  .logbox { margin: 6px 0 0; }
+  .logbox summary { cursor: pointer; color: var(--graphite); font-size: 13.5px; padding: 6px 0; display: inline-flex; gap: 6px; align-items: center; }
+  .log { background: var(--ink); color: #D9DEF0; border-radius: var(--r-m); padding: 12px 14px; font: 12.5px/1.6 Consolas, "Cascadia Mono", monospace;
+         height: 200px; overflow: auto; white-space: pre-wrap; margin-top: 6px; }
+
+  /* needs you */
+  .needs { margin: 26px 0 8px; padding: 4px 0 4px 18px; border-left: 3px solid var(--pen); }
+  .needs h2 { font-size: 22px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .needs h2 .count { font-family: var(--body); font-size: 13px; background: var(--pen); color: #fff; border-radius: 99px; padding: 1px 9px; font-weight: 700; }
+  .nd { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 9px 0; border-top: 1px dashed var(--rule); font-size: 15px; }
+  .nd:first-of-type { border-top: 0; }
+  .nd > svg { margin-top: 3px; color: var(--pen); }
+  .nd .from { color: var(--graphite); font-size: 13px; display: block; }
+  .nd .acts { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 2px; font-size: 13.5px; }
+  .nd .acts a { text-decoration: none; font-weight: 600; }
+  .nd .when { font-weight: 700; color: var(--pen); margin-right: 6px; }
+
+  /* feed */
+  .feedhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 30px 0 10px; }
+  .feedhead h2 { font-size: 22px; margin: 0; }
+  .langpick { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--graphite); }
+  .langpick select { width: auto; min-height: 40px; padding: 6px 10px; font-size: 14px; }
+  .dg { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r-l); padding: 18px 20px 12px; margin-bottom: 14px; }
+  .dg.weekly { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .dg > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .dg h3 { font-size: 19px; margin: 0; font-weight: 700; flex: 1 1 auto; min-width: 0; }
+  .dg .meta { color: var(--graphite); font-size: 13px; white-space: nowrap; }
+  .dg.weekly .meta { color: #B8BFD9; }
+  .dg .tag { font-size: 12px; background: var(--hl-soft); color: var(--warn); border-radius: 6px; padding: 1px 8px; font-weight: 600; }
+  .dg .ov { color: var(--graphite); font-size: 15px; margin: 4px 0 10px; }
+  .pts { list-style: none; margin: 0; padding: 0; }
+  .pts li { position: relative; padding: 7px 0 7px 16px; font-size: 15.5px; line-height: 1.5; }
+  .pts li::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: #CBD0DC; }
+  .pts li.high::before { background: var(--pen); } .pts li.medium::before { background: var(--amber); }
+  .pts .ti { font-weight: 700; color: var(--ink); text-decoration: none; }
+  a.ti:hover { color: var(--link); text-decoration: underline; }
+  .pts .su { color: #3A4157; }
+  .evs { margin: 8px 0 4px; display: grid; gap: 6px; }
+  .ev { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 10px; font-size: 14.5px; }
+  .ev .meta { display: block; }
+  .ev .date { display: inline-grid; place-items: center; min-width: 46px; padding: 2px 6px; border: 1.5px solid var(--ink); border-radius: 8px;
+              font-weight: 700; font-size: 12px; line-height: 1.2; text-align: center; }
+  .ev a { font-size: 13.5px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
+  .more { margin-top: 8px; border-top: 1px solid var(--rule); }
+  .more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 0 6px; color: var(--graphite); font-size: 14px; min-height: 44px; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary svg { transition: transform .2s; }
+  .more[open] > summary svg { transform: rotate(180deg); }
+  .more > summary:hover { color: var(--ink); }
+  .sec { font-weight: 650; font-size: 14px; margin: 12px 0 4px; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+  .chat { font-size: 14.5px; color: #3A4157; }
+  .hit { padding: 5px 0; font-size: 14.5px; }
+  .hit .why { font-size: 12.5px; color: var(--graphite); margin-left: 4px; }
+  .person { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 6px 0; font-size: 14.5px; }
+  .pav { width: 30px; height: 30px; border-radius: 50%; background: var(--hl-soft); color: var(--ink); font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .pmeta { font-size: 12.5px; color: var(--graphite); margin-left: 6px; display: inline-flex; gap: 8px; align-items: center; }
+  .pmeta svg.i { width: 13px; height: 13px; vertical-align: -2px; }
+  .mchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .mchip { font-size: 13px; border: 1px solid var(--rule); border-radius: 99px; padding: 4px 10px; text-decoration: none; color: var(--ink);
+           display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
+  a.mchip:hover { border-color: var(--ink); }
+  .mchip svg.i { width: 14px; height: 14px; }
+  .quote { margin: 12px 0 4px; font-family: var(--display); font-size: 17px; font-weight: 600; line-height: 1.4; }
+  .quote small { display: block; font-family: var(--body); font-weight: 500; font-size: 13px; color: var(--graphite); margin-top: 2px; }
+  .dg.weekly .quote small, .dg.weekly .hit .why { color: #B8BFD9; }
+  .wk { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.15); font-size: 14.5px; }
+  .wk b { font-family: var(--display); }
+  .vote { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--graphite); justify-content: flex-end; margin-top: 6px; }
+  .vote button { border: 1px solid var(--rule); background: #fff; color: var(--graphite); border-radius: 99px; width: 40px; height: 36px; cursor: pointer;
+                 display: grid; place-items: center; }
+  .vote button:hover { border-color: var(--ink); color: var(--ink); }
+  .vote button.on { background: var(--hl); border-color: var(--hl); color: var(--ink); }
+  .vote button[data-v="down"] svg { transform: rotate(180deg); }
+  .dg.weekly .vote { color: #B8BFD9; }
+  .dg a.src { font-size: 13px; margin-left: 6px; text-decoration: none; font-weight: 600; white-space: nowrap; }
+
+  /* groups / prefs */
+  .groups { max-height: 480px; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); margin-top: 12px; background: #fff; }
+  .g { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--rule); cursor: pointer; min-height: 48px; }
+  .g:first-child { border-top: 0; } .g:hover { background: #FAFBFD; }
+  .g input { width: 20px; height: 20px; accent-color: var(--ink); }
   .g.dim { opacity: .45; cursor: default; }
-  .g .n { flex: 1; } .g .kind { font-size: 12px; color: var(--muted); background: #f0f2f6; border-radius: 6px; padding: 1px 8px; }
-  .g .u { font-size: 12px; color: var(--accent); }
+  .g .n { flex: 1; } .g .kind { font-size: 12px; color: var(--graphite); background: #ECEEF3; border-radius: 6px; padding: 1px 8px; }
+  .g .u { font-size: 12.5px; color: var(--link); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .chip:hover { border-color: var(--accent); color: var(--accent); }
-  .switch { position: relative; width: 46px; height: 26px; flex: none; }
-  .switch input { display: none; }
-  .switch span { position: absolute; inset: 0; background: #cfd5e1; border-radius: 99px; cursor: pointer; transition: .2s; }
-  .switch span::after { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
-  .switch input:checked + span { background: var(--accent); } .switch input:checked + span::after { left: 23px; }
-  .tabs2 { display: inline-flex; background: #f0f2f6; border-radius: 10px; padding: 3px; margin-bottom: 14px; }
-  .tabs2 button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; font: inherit; cursor: pointer; color: var(--muted); }
-  .tabs2 button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .chip { border: 1px solid var(--rule); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--ink); min-height: 36px; }
+  .chip:hover { background: var(--hl-soft); border-color: var(--hl); }
+  .switch { position: relative; width: 46px; height: 28px; flex: none; display: inline-block; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; background: #CDD2DE; border-radius: 99px; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + span { background: var(--ink); } .switch input:checked + span::after { left: 21px; }
+  .switch input:focus-visible + span { outline: 3px solid var(--link); outline-offset: 2px; }
+  .toggles label { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 15px; cursor: pointer; }
+  .tabs2 { display: inline-flex; background: #ECEEF3; border-radius: var(--r-m); padding: 3px; margin-bottom: 14px; }
+  .tabs2 button { border: 0; background: none; padding: 8px 14px; min-height: 40px; border-radius: 9px; font: inherit; cursor: pointer; color: var(--graphite); }
+  .tabs2 button.on { background: #fff; color: var(--ink); font-weight: 650; }
   .qr { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
-  .qr .box { width: 220px; height: 220px; border: 1px solid var(--line); border-radius: 12px; display: grid; place-items: center; background: #fff; padding: 8px; color: var(--muted); }
+  .qr .box { width: 220px; height: 220px; border: 1px solid var(--rule); border-radius: var(--r-m); display: grid; place-items: center; background: #fff; padding: 8px; color: var(--graphite); }
   .qr .box svg { width: 100%; height: 100%; }
-  .qr ol { margin: 0; padding-left: 20px; color: #3b4357; } .qr li { margin: 4px 0; }
+  .qr ol { margin: 0; padding-left: 20px; } .qr li { margin: 4px 0; }
   .who { display: flex; align-items: center; gap: 14px; }
-  .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+  .avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--hl); color: var(--ink); display: grid; place-items: center; font-weight: 700; font-size: 19px; flex: none; font-family: var(--display); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-  /* welcome screen */
-  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start;
-          grid-template-areas: "intro login" "privacy login"; }
+
+  /* welcome */
+  .hero { display: grid; gap: 16px; }
   .hero > .card { margin: 0; }
-  .hero .intro { grid-area: intro; } .hero #loginCard { grid-area: login; } .hero .privacy { grid-area: privacy; }
-  .hero h1 { font-size: 30px; line-height: 1.2; margin: 6px 0 10px; }
-  .hero .lead { color: #3b4357; font-size: 16px; margin: 0 0 18px; }
-  .steps { list-style: none; padding: 0; margin: 0 0 18px; }
+  .hero #loginCard { order: 1; } .hero .privacy { order: 2; }
+  .hero h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.05; margin: 10px 0 14px; font-weight: 800; letter-spacing: -.02em; }
+  .hero .lead { font-size: 17px; margin: 0 0 18px; color: #3A4157; max-width: 60ch; }
+  .sample { border: 1px solid var(--rule); border-radius: var(--r-m); padding: 12px 14px; margin: 0 0 18px; background: var(--paper); font-size: 14.5px; }
+  .sample .pts li { font-size: 14.5px; padding: 4px 0 4px 14px; }
+  .sample h3 { font-size: 15px; margin: 0 0 4px; }
+  .steps { list-style: none; padding: 0; margin: 0; }
   .steps li { display: flex; gap: 12px; padding: 8px 0; }
-  .steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; flex: none; }
-  .privacy { font-size: 13.5px; color: #3b4357; }
-  .privacy ul { margin: 6px 0 0; padding-left: 18px; } .privacy li { margin: 4px 0; }
-  footer { max-width: 1040px; margin: 0 auto; padding: 0 24px 30px; color: var(--muted); font-size: 13px; text-align: center; }
-  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; grid-template-areas: "intro" "login" "privacy"; } }
-  @media (max-width: 760px) { .grid3, .two { grid-template-columns: 1fr; } nav button { padding: 8px 9px; } .brand span { display: none; } }
+  .steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--hl); color: var(--ink); font-weight: 700; display: grid; place-items: center; flex: none; }
+  .privacy { font-size: 14.5px; }
+  .privacy h2 { display: flex; align-items: center; gap: 8px; }
+  .privacy ul { margin: 6px 0 0; padding-left: 18px; } .privacy li { margin: 5px 0; }
+  footer { max-width: 760px; margin: 0 auto; padding: 0 20px 30px; color: var(--graphite); font-size: 13px; text-align: center; }
+
+  @media (max-width: 860px) { .brand span { display: none; } }
+  @media (max-width: 640px) {
+    .bar { padding: 10px 16px; } main { padding: 14px 16px 96px; }
+    body > header { backdrop-filter: none; background: var(--paper); }
+    .ev { grid-template-columns: auto 1fr; } .ev > a { grid-column: 2; }
+    .brand span { display: none; }
+    nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; background: #fff; border-top: 1px solid var(--rule); justify-content: space-around;
+          padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); z-index: 6; }
+    nav button { flex-direction: column; gap: 2px; font-size: 11.5px; padding: 6px 4px; min-width: 64px; min-height: 52px; }
+    nav button svg.i { width: 20px; height: 20px; }
+    nav button.on::after { left: 18px; right: 18px; bottom: auto; top: 3px; height: 22px; border-radius: 8px; opacity: .8; }
+    nav button .dot { position: absolute; top: 6px; right: 18px; }
+    .status { grid-template-columns: 1fr 1fr; }
+    .runbox { grid-column: 1 / -1; align-items: stretch; margin-top: 8px; }
+    .runbox .pill { align-self: flex-start; }
+    .runbox .row { flex-wrap: nowrap; } .runbox select { flex: 1; min-width: 0; } .runbox .btn { flex: none; }
+    .st:nth-child(3) { display: none; }
+    .ask select { display: none; }
+    .two { grid-template-columns: 1fr; }
+    .card { padding: 18px; }
+    .dg { padding: 16px 16px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
 </head>
 <body>
-<div style="background:linear-gradient(90deg,#3b6cf6,#7a5cf6);color:#fff;text-align:center;padding:9px 16px;font-size:14px">🧪 Online demo · sample data, every button works. Try "Run now" · <a href="./" style="color:#fff;font-weight:600">Back to overview</a> · <a href="https://tg-digest-app.onrender.com" style="color:#fff;font-weight:600">Open the real app →</a></div>
+<div style="background:#1C2340;color:#fff;text-align:center;padding:9px 16px;font-size:14px">Online demo with sample data: every button works, try Run now. <a href="./" style="color:#FFE45E;font-weight:600">Back to overview</a> · <a href="https://tg-digest-app.onrender.com" style="color:#FFE45E;font-weight:600">Open the real app →</a></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol><symbol id="i-video" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol><symbol id="i-poll" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol><symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.4 22H7V10l4-8a3 3 0 0 1 4 3.9z"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-ext" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol><symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-4 3 0-3-1-6-4-9 0 4-3 6-3 11 0 5 3 9 7 9z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol><symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 11H6a2 2 0 0 1 2-4V5a4 4 0 0 0-4 4v6h6zM20 11h-4a2 2 0 0 1 2-4V5a4 4 0 0 0-4 4v6h6z"/></symbol></svg>
 <header>
   <div class="bar">
-    <div class="logo">📡</div>
-    <div class="brand"><b>TG Digest</b><span>AI sums up your Telegram groups · daily digest to Saved Messages</span></div>
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#1C2340"/><rect x="8" y="22" width="24" height="8" rx="3" fill="#FFE45E" transform="rotate(-6 20 26)"/><path d="M9 19 30 10l-6 21-5-8z" fill="#fff"/></svg>
+    <div class="brand"><b>TG Digest</b><span>Your Telegram groups, summed up every morning</span></div>
     <nav id="nav" hidden>
-      <button data-page="home" class="on">Overview</button>
-      <button data-page="groups">Groups</button>
-      <button data-page="prefs">Preferences</button>
-      <button data-page="account">Account<i class="dot" id="acctDot" hidden></i></button>
+      <button data-page="home" class="on"><svg class="i"><use href="#i-home"/></svg>Today</button>
+      <button data-page="groups"><svg class="i"><use href="#i-users"/></svg>Groups</button>
+      <button data-page="prefs"><svg class="i"><use href="#i-sliders"/></svg>Settings</button>
+      <button data-page="account"><svg class="i"><use href="#i-user"/></svg>Account<i class="dot" id="acctDot" hidden></i></button>
     </nav>
   </div>
 </header>
@@ -169,17 +283,24 @@
   <section id="welcome" hidden>
     <div class="hero">
         <div class="card intro">
-          <span class="pill ok">Free · No install · Works with any Telegram account</span>
-          <h1>Stop scrolling through busy groups.</h1>
-          <p class="lead">TG Digest reads the Telegram groups you choose, lets AI summarize everything and sort it into what matters and chit-chat, and sends you one tidy digest in your <b>Saved Messages</b> every day.</p>
+          <span class="pill ok">Free, nothing to install</span>
+          <h1>Read 300 messages in 30 seconds.</h1>
+          <p class="lead">TG Digest reads the Telegram groups you choose and sends you one short digest in your Saved Messages every day: what matters first, key facts highlighted, chit-chat in one line.</p>
+          <div class="sample swipe" aria-label="Example digest">
+            <h3>Data Structures Course</h3>
+            <ul class="pts hlt">
+              <li class="high" style="--n:0"><span class="ti">Assignment 3</span> <span class="su">due <b>Dec 15, 23:59</b>, late work loses <b>10%/day</b></span></li>
+              <li class="medium" style="--n:2"><span class="ti">Midterm grades out</span> <span class="su">questions to the TA before <b>Dec 10</b></span></li>
+            </ul>
+          </div>
           <ul class="steps">
             <li><span class="n">1</span><div><b>Log in with Telegram</b><div class="hint" style="margin:0">Scan a QR code or use your phone number.</div></div></li>
             <li><span class="n">2</span><div><b>Pick your groups</b><div class="hint" style="margin:0">Class chats, project groups, channels, anything noisy.</div></div></li>
-            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Short bullet points with the key facts in bold, important stuff first and chit-chat in one line. Tap a point to open the original message.</div></div></li>
+            <li><span class="n">3</span><div><b>Get a daily digest</b><div class="hint" style="margin:0">Short points with the key facts highlighted, important stuff first. Tap a point to open the original message.</div></div></li>
           </ul>
         </div>
         <div class="card privacy">
-          <h2>🔒 How your data is handled</h2>
+          <h2><svg class="i"><use href="#i-lock"/></svg>How your data is handled</h2>
           <ul>
             <li>You log in with your own Telegram account. <b>TG Digest (web)</b> then appears under Telegram → Settings → Devices, and you can end it there at any time.</li>
             <li>Your login is stored <b>encrypted</b>. A two-step verification password is passed straight to Telegram and never stored.</li>
@@ -200,73 +321,61 @@
   <section id="app" hidden>
     <!-- Overview -->
     <section class="page on" id="page-home">
-      <div class="card alert" id="reloginCard" hidden>
-        <h2>⚠ Your Telegram login has ended</h2>
+      <div class="notice" id="reloginCard" hidden>
+        <h2>Your Telegram login has ended</h2>
         <p class="sub">This happens if the session was ended from Telegram → Settings → Devices. Log in again to keep getting digests. Your settings are kept.</p>
         <div id="reloginArea"></div>
         <div class="msg" id="rMsg"></div>
       </div>
-      <div class="card note" id="aiCard" hidden>
+      <div class="notice amber" id="aiCard" hidden>
         <h2>The AI isn't connected yet</h2>
         <p class="sub" style="margin:0">The site owner still needs to add an AI API key (ILMU or Gemini). You can pick your groups now; digests start once it's added.</p>
       </div>
       <div class="card" id="setupCard" hidden>
-        <h2>👋 Welcome! One more step</h2>
-        <p class="sub">After this, digests arrive in your Saved Messages every day. Nothing to install, and you can close this page.</p>
+        <h2>One more step</h2>
+        <p class="sub">Pick the groups to read. After that, a digest arrives in your Saved Messages every day, even with this page closed.</p>
         <ul class="checklist" id="checklist"></ul>
       </div>
 
-      <div class="grid3">
-        <div class="stat"><div class="k">Next daily digest</div><div class="v" id="sNext">—</div><div class="h" id="sNextH"></div></div>
-        <div class="stat"><div class="k">Last successful digest</div><div class="v" id="sLast">—</div><div class="h" id="sLastH"></div></div>
-        <div class="stat"><div class="k">Groups monitored</div><div class="v" id="sGroups">0</div><div class="h" id="sGroupsH"></div></div>
-      </div>
+      <form class="ask" id="askForm" role="search" onsubmit="return false">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input type="text" id="askQ" maxlength="300" aria-label="Ask your groups" placeholder="Ask your groups, e.g. when is the exam?">
+        <select id="askDays" aria-label="How far back to look"><option value="1">1 day</option><option value="3" selected>3 days</option><option value="7">7 days</option></select>
+        <button class="btn" id="askBtn" type="submit">Ask</button>
+      </form>
+      <div class="msg" id="askMsg"></div>
+      <div id="askOut" aria-live="polite"></div>
 
-      <div class="card">
-        <div class="row" style="justify-content: space-between">
-          <div>
-            <h2>Run a digest now <span class="pill" id="runPill"></span></h2>
-            <p class="sub" style="margin:0">Reads new messages in your selected groups, lets the AI summarize and sort everything, and sends it to your Saved Messages.</p>
-          </div>
-          <div class="row" style="gap:8px">
-            <select id="runDays" style="width:auto" title="How far back to read">
-              <option value="0">New messages</option><option value="1">Last 1 day</option>
-              <option value="3">Last 3 days</option><option value="7">Last 7 days</option>
+      <div class="status">
+        <div class="st"><span class="k">Next digest</span><b id="sNext">—</b><span class="h" id="sNextH"></span></div>
+        <div class="st"><span class="k">Last digest</span><b id="sLast">—</b><span class="h" id="sLastH"></span></div>
+        <div class="st"><span class="k">Groups</span><b id="sGroups">0</b><span class="h" id="sGroupsH"></span></div>
+        <div class="runbox">
+          <span class="pill" id="runPill"></span>
+          <div class="row" style="gap:6px">
+            <select id="runDays" aria-label="What to read">
+              <option value="0">New messages</option><option value="1">Catch up: 1 day</option>
+              <option value="3">Catch up: 3 days</option><option value="7">Catch up: 7 days</option>
             </select>
-            <button class="btn big" id="runBtn">▶ Run now</button>
+            <button class="btn" id="runBtn">Run now</button>
           </div>
         </div>
-        <label class="langpick">🌐 Digest language <select id="hLang" aria-label="Digest language"></select></label>
-        <div class="hint">Been away? Pick "Last 3 days" or "Last 7 days" to catch up on everything you missed.</div>
-        <div class="msg" id="runMsg"></div>
-        <details style="margin-top:14px" id="logBox"><summary style="cursor:pointer;color:var(--muted)">Activity log</summary>
-          <div class="log" id="log" style="margin-top:10px"></div>
-        </details>
       </div>
+      <div class="msg" id="runMsg"></div>
+      <details class="logbox" id="logBox"><summary><svg class="i"><use href="#i-terminal"/></svg>Activity log</summary>
+        <div class="log" id="log"></div>
+      </details>
 
-      <div class="card" id="upCard" hidden>
-        <h2>📅 Coming up</h2>
-        <p class="sub">Dates found in your groups. You'll get a reminder in Saved Messages the day before.</p>
-        <div id="upList"></div>
-      </div>
+      <section class="needs" id="needs" hidden aria-labelledby="needsH">
+        <h2 id="needsH">Needs you <span class="count" id="needsN"></span></h2>
+        <div id="needsList"></div>
+      </section>
 
-      <div class="card">
-        <h2>💡 Ask my groups</h2>
-        <p class="sub">Ask a question and the AI answers from the recent messages in your groups, with links to where it was said. Messages are read just for this answer and not stored.</p>
-        <div class="row">
-          <input type="text" id="askQ" maxlength="300" placeholder="e.g. When is the Assignment 3 deadline?" style="flex:1; min-width:220px">
-          <select id="askDays" style="width:auto"><option value="1">Last 1 day</option><option value="3" selected>Last 3 days</option><option value="7">Last 7 days</option></select>
-          <button class="btn" id="askBtn">Ask</button>
-        </div>
-        <div class="msg" id="askMsg"></div>
-        <div id="askOut"></div>
-      </div>
-
-      <div class="card">
+      <div class="feedhead">
         <h2>Recent digests</h2>
-        <p class="sub">These were also sent to your Telegram Saved Messages. Click a title to jump to the original message.</p>
-        <div id="history"><div class="empty">Nothing yet. Pick your groups, then click "Run now".</div></div>
+        <label class="langpick"><svg class="i"><use href="#i-globe"/></svg>Written in <select id="hLang" aria-label="Digest language"></select></label>
       </div>
+      <div id="history"><div class="empty">Nothing yet. Pick your groups, then press Run now.</div></div>
     </section>
 
     <!-- Groups -->
@@ -275,7 +384,7 @@
         <h2>Choose the groups to monitor</h2>
         <p class="sub">Tick up to <span id="gMax">8</span> groups or channels for the assistant to read for you, then click Save.</p>
         <div class="row">
-          <input type="text" id="gSearch" placeholder="🔍 Search groups" style="flex:1; min-width: 200px">
+          <input type="text" id="gSearch" placeholder="Search groups" aria-label="Search groups" style="flex:1; min-width: 200px">
           <button class="btn plain" id="gReload">Refresh</button>
           <button class="btn" id="gSave">Save (<span id="gCount">0</span> selected)</button>
         </div>
@@ -288,7 +397,7 @@
     <section class="page" id="page-prefs">
       <div class="card">
         <h2>What matters most to you?</h2>
-        <p class="sub">Everything is summarized and sorted into important topics and chit-chat. Topics that match what you write here are marked 🔴 and listed first. Click the tags below to add common topics.</p>
+        <p class="sub">Everything is summarized and sorted into important topics and chit-chat. Topics that match what you write here get a red mark and go first. Click the tags below to add common topics.</p>
         <textarea id="pInterests" maxlength="1500"></textarea>
         <div class="chips" id="chips"></div>
 
@@ -323,12 +432,12 @@
 
         <div class="two">
           <div>
-            <label class="f">⭐ People to follow</label>
+            <label class="f">People to follow</label>
             <input type="text" id="pPeople" placeholder="e.g. TA Lim, Dr Tan">
             <div class="hint">Their messages are always listed in your digest. Separate names with commas.</div>
           </div>
           <div>
-            <label class="f">🔎 Keywords to follow</label>
+            <label class="f">Keywords to follow</label>
             <input type="text" id="pKeywords" placeholder="e.g. exam, internship, free food">
             <div class="hint">Messages containing these words are always listed. Separate them with commas.</div>
           </div>
@@ -342,7 +451,7 @@
           <label><span class="switch"><input type="checkbox" id="pWeekly"><span></span></span> Send a weekly recap every Monday (most active people, quote of the week, hot topics)</label>
         </div>
 
-        <div style="margin-top: 20px"><button class="btn" id="pSave">Save preferences</button></div>
+        <div style="margin-top: 20px"><button class="btn" id="pSave">Save settings</button></div>
         <div class="msg" id="pMsg"></div>
       </div>
     </section>
@@ -357,7 +466,7 @@
             <div><b id="aName"></b><div class="hint" style="margin:0" id="aSub"></div></div></div>
           <button class="btn plain" id="logoutBtn">Log out of this browser</button>
         </div>
-        <div class="hint" style="margin-top:12px">Logging out of this browser doesn't stop your daily digests. To stop them, pause them under Preferences or delete your account below.</div>
+        <div class="hint" style="margin-top:12px">Logging out of this browser doesn't stop your daily digests. To stop them, pause them under Settings or delete your account below.</div>
       </div>
       <div class="card">
         <h2>Delete my account</h2>
@@ -366,7 +475,7 @@
         <div class="msg" id="dMsg"></div>
       </div>
       <div class="card privacy">
-        <h2>🔒 Privacy</h2>
+        <h2><svg class="i"><use href="#i-lock"/></svg>Privacy</h2>
         <ul>
           <li>Your Telegram login is stored encrypted and is only used to read the groups you picked and send digests to your Saved Messages.</li>
           <li class="aiNote"></li>
@@ -439,12 +548,12 @@ function renderHome() {
   const overdue = U.next_run && new Date(U.next_run) <= new Date();
   $("sNext").textContent = loggedOut ? "Stopped" : !U.groups ? "—" : !U.enabled ? "Paused" : overdue ? "Running soon" : fmt(U.next_run);
   $("sNextH").textContent = loggedOut ? "Log in again to resume" : !U.groups ? "Pick your groups first"
-    : U.enabled ? `Every day at ${U.daily_time} (${U.timezone})` : "Turn it on in Preferences";
+    : U.enabled ? `Daily at ${U.daily_time}` : "Turn it on in Settings";
   $("sLast").textContent = fmt(U.last_success);
-  $("sLastH").textContent = U.last_result === "error" ? "⚠ " + (U.last_message || "The last run had an error") : (U.last_message || "");
+  $("sLastH").textContent = U.last_result === "error" ? (U.last_message || "The last run had an error") : (U.last_message || "");
   $("sLastH").className = "h" + (U.last_result === "error" ? " bad" : "");
   $("sGroups").textContent = U.groups;
-  $("sGroupsH").innerHTML = `<a href="#" onclick="go('groups');return false">Manage groups →</a>`;
+  $("sGroupsH").innerHTML = `<a href="#" onclick="go('groups');return false">Change groups</a>`;
 
   const pill = $("runPill"), btn = $("runBtn");
   if (U.running) { pill.className = "pill run"; pill.textContent = "Running…"; }
@@ -453,9 +562,9 @@ function renderHome() {
   else if (U.enabled) { pill.className = "pill ok"; pill.textContent = "Daily digest on"; }
   else { pill.className = "pill off"; pill.textContent = "Daily digest paused"; }
   btn.disabled = U.running || loggedOut || !U.groups || !S.site.ai || U.run_wait > 0;
-  btn.textContent = U.running ? "⏳ Running…" : U.run_wait > 0 ? `⏱ Available in ${U.run_wait} s` : "▶ Run now";
+  btn.textContent = U.running ? "Running…" : U.run_wait > 0 ? `Again in ${U.run_wait} s` : "Run now";
 
-  renderUpcoming(U.upcoming || []);
+  renderNeeds();
   const log = $("log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
   log.textContent = U.logs.join("\n") || "No activity since the server last restarted";
   if (atBottom) log.scrollTop = log.scrollHeight;
@@ -474,11 +583,11 @@ function renderLangPick() {
 $("hLang").onchange = async () => {
   try {
     await api("/api/config", { summary_language: $("hLang").value });
-    show("runMsg", `Digests will now be written in ${$("hLang").value} ✓`); prefsLoaded = false; refresh();
+    show("runMsg", `Digests will now be written in ${$("hLang").value}.`); prefsLoaded = false; refresh();
   } catch (e) { show("runMsg", e.message, false); }
 };
 $("runBtn").onclick = async () => {
-  try { await api("/api/run", { days: Number($("runDays").value) }); runWatch = true; show("runMsg", "Started. Results will appear below and in your Saved Messages."); $("logBox").open = true; refresh(); }
+  try { await api("/api/run", { days: Number($("runDays").value) }); runWatch = true; show("runMsg", "Reading your groups. The digest appears below and in your Saved Messages."); $("logBox").open = true; refresh(); }
   catch (e) { show("runMsg", e.message, false); }
 };
 
@@ -487,108 +596,133 @@ const L0 = { serious: "Important & useful", casual: "Chit-chat", people: "Who sa
   mentions: "Someone's looking for you", watch: "People & words you follow", events: "Dates for your calendar",
   add_cal: "add to calendar", messages: "{n} messages", source: "source", weekly: "Your week in groups",
   most_active: "Most active", most_media: "Most photos & videos", quote: "Quote of the week", hot: "Hot topics" };
-const MEDIA_ICON = { photo: "📷", video: "🎬", file: "📎", voice: "🎤", poll: "📊" };
+const ic = (name, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const MEDIA_ICON = { photo: "image", video: "video", file: "file", voice: "mic", poll: "poll" };
+const MEDIA_WORD = { photo: ["photo", "photos"], video: ["video", "videos"], file: ["file", "files"], voice: ["voice message", "voice messages"], poll: ["poll", "polls"] };
 const tme = (l) => l && l.startsWith("https://t.me/");
-const src = (l, L) => tme(l) ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(L.source)} ↗</a>` : "";
-const counts = (m) => Object.entries(m || {}).filter(([k]) => MEDIA_ICON[k]).map(([k, n]) => MEDIA_ICON[k] + n).join(" ");
-function when(e) {
-  const d = new Date(e.start), today = new Date(); today.setHours(0, 0, 0, 0);
+const src = (l, L) => tme(l) ? `<a class="src" href="${esc(l)}" target="_blank" rel="noopener">${esc(L.source)}</a>` : "";
+const counts = (m) => Object.entries(m || {}).filter(([k]) => MEDIA_ICON[k])
+  .map(([k, n]) => `<span title="${n} ${MEDIA_WORD[k][n === 1 ? 0 : 1]}">${ic(MEDIA_ICON[k])}${n}</span>`).join("");
+function dayLabel(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5);
-  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  return e.all_day ? day : `${day} ${d.toTimeString().slice(0, 5)}`;
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+function when(e) { const d = new Date(e.start); return e.all_day ? dayLabel(d) : `${dayLabel(d)} ${d.toTimeString().slice(0, 5)}`; }
+function dateBox(e) {
+  const d = new Date(e.start);
+  return `<span class="date" aria-hidden="true">${d.toLocaleDateString(undefined, { month: "short" })}<br>${d.getDate()}</span>`;
 }
 function events(list, L) {
-  return list.map(e => `<div class="ev"><span class="when">${esc(when(e))}</span><b>${esc(e.title)}</b>${e.place ? " · " + esc(e.place) : ""}
-    ${e.gcal ? `<a href="${esc(e.gcal)}" target="_blank" rel="noopener">＋ ${esc(L.add_cal || "add to calendar")}</a>` : ""}${src(e.link, L)}</div>`).join("");
+  return `<div class="evs">` + list.map(e => `<div class="ev">${dateBox(e)}<span><b>${esc(e.title)}</b>
+    <span class="meta">${esc(when(e))}${e.place ? ", " + esc(e.place) : ""}</span></span>
+    ${e.gcal ? `<a href="${esc(e.gcal)}" target="_blank" rel="noopener">${ic("plus")}${esc(L.add_cal || "add to calendar")}</a>` : ""}</div>`).join("") + `</div>`;
 }
-function renderUpcoming(list) {
-  const key = JSON.stringify(list.map(e => e.title + e.start));
-  if (key === upKey) return; upKey = key;
-  $("upCard").hidden = !list.length;
-  $("upList").innerHTML = events(list.map(e => ({ ...e, title: `${e.title} (${e.group})` })), L0);
+let lastHist = [], needsKey = "", firstPaint = true;
+function renderNeeds() {
+  const latest = lastHist.find(d => d.type !== "weekly");
+  const run = latest ? lastHist.filter(d => d.type !== "weekly" && Math.abs(new Date(latest.time) - new Date(d.time)) < 36e5 * 12) : [];
+  const rows = [];
+  for (const d of run) for (const x of d.mentions || []) rows.push({ icon: "at", d, x, kind: "mention" });
+  for (const d of run) for (const x of d.watch || []) rows.push({ icon: "star", d, x, kind: "watch" });
+  const soon = (U && U.upcoming || []).filter(e => new Date(e.start) - new Date() < 7 * 864e5);
+  const key = JSON.stringify([rows.map(r => r.x.text), soon.map(e => e.title + e.start)]);
+  if (key === needsKey) return; needsKey = key;
+  const total = rows.length + soon.length;
+  $("needs").hidden = !total; $("needsN").textContent = total;
+  $("needsList").innerHTML = rows.slice(0, 8).map(({ icon, d, x }) => `<div class="nd">${ic(icon)}<div>
+      <span class="from">${esc(x.sender)} in ${esc(d.group)}${x.reason ? ", follows " + esc(x.reason.replace(/^\S+\s/, "")) : ""}</span>
+      ${esc(x.text)}${tme(x.link) ? `<div class="acts"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open in Telegram</a></div>` : ""}</div></div>`).join("")
+    + soon.map(e => `<div class="nd">${ic("cal")}<div><span class="when">${esc(when(e))}</span><b>${esc(e.title)}</b>
+      <span class="from">${esc(e.group)}${e.place ? ", " + esc(e.place) : ""}</span>
+      <div class="acts">${e.gcal ? `<a href="${esc(e.gcal)}" target="_blank" rel="noopener">Add to calendar</a>` : ""}${tme(e.link) ? `<a href="${esc(e.link)}" target="_blank" rel="noopener">Open in Telegram</a>` : ""}</div></div></div>`).join("");
 }
-let upKey = "";
 async function loadHistory() {
   let h; try { h = (await api("/api/history")).history; } catch { return; }
   const key = h.length + "|" + (h[0] ? h[0].time : "");
   if (key === histKey) return; histKey = key;
-  if (!h.length) { $("history").innerHTML = `<div class="empty">Nothing yet. Pick your groups, then click "Run now".</div>`; return; }
-  $("history").innerHTML = h.map(d => d.type === "weekly" ? weekly(d) : digestCard(d)).join("");
+  lastHist = h; needsKey = ""; if (U) renderNeeds();
+  if (!h.length) { $("history").innerHTML = `<div class="empty">Nothing yet. Pick your groups, then press Run now.</div>`; return; }
+  $("history").innerHTML = h.map((d, i) => d.type === "weekly" ? weekly(d) : digestCard(d, i === 0 && firstPaint)).join("");
+  firstPaint = false;
+  // the swipe is decoration: whatever happens to the animation, show the full highlight afterwards
+  setTimeout(() => document.querySelectorAll(".swipe").forEach(e => e.classList.remove("swipe")), 1600);
 }
-function digestCard(d) {
+function digestCard(d, swipe) {
   const L = { ...L0, ...(d.labels || {}) }, items = d.items || [];
   const msgs = (n) => (L.messages || "{n} messages").replace("{n}", n);
-  const hits = (title, rows) => rows && rows.length ? `<div class="sec">${title}</div>` + rows.map(x => `<div class="hit"><b>${esc(x.sender)}</b>${x.reason ? `<span class="why">${esc(x.reason)}</span>` : ""}: ${esc(x.text)}${src(x.link, L)}</div>`).join("") : "";
-  const people = (d.people || []).length ? `<div class="sec">👥 ${esc(L.people)}</div>` + d.people.map(p => `<div class="person"><span class="pav">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span>
-    <div><b>${esc(p.name)}</b><span class="pmeta">${p.n_msgs ? esc(msgs(p.n_msgs)) : ""} ${counts(p.media)}</span>
-    <div class="su">${boldMarks(p.summary)}${(p.links || []).slice(0, 2).map(l => src(l, L)).join("")}</div></div></div>`).join("") : "";
-  const media = (d.media || []).length ? `<div class="sec">🖼 ${esc(L.media)}</div><div class="mchips">` + d.media.map(m => tme(m.link)
-    ? `<a class="mchip" href="${esc(m.link)}" target="_blank" rel="noopener">${MEDIA_ICON[m.kind] || "📎"} ${esc(m.sender)}</a>`
-    : `<span class="mchip">${MEDIA_ICON[m.kind] || "📎"} ${esc(m.sender)}</span>`).join("") + "</div>" : "";
-  const q = d.quote ? `<div class="quote">“${esc(d.quote.text)}” — ${esc(d.quote.name)}</div>` : "";
-  return `<div class="digest ${(d.mentions || []).length ? "mention" : ""}">
-    <div class="top"><b>📌 ${esc(d.group)}${d.catchup_days ? `<span class="tag">${d.catchup_days}d catch-up</span>` : ""}</b><span>${fmt(d.time)} · ${esc(msgs(d.n_msgs))}</span></div>
-    <div class="ov">${boldMarks(d.overview)}</div>
-    ${hits("🔔 " + esc(L.mentions), d.mentions)}
-    ${hits("⭐ " + esc(L.watch), d.watch)}
-    ${section("📋 " + esc(L.serious), sorted(items.filter(i => (i.kind || "serious") !== "casual")), L)}
-    ${(d.events || []).length ? `<div class="sec">📅 ${esc(L.events)}</div>` + events(d.events, L) : ""}
-    ${chatLine(items.filter(i => i.kind === "casual"), L)}
-    ${people}${media}${q}${vote(d)}
-  </div>`;
+  const serious = sorted(items.filter(i => (i.kind || "serious") !== "casual")), casual = items.filter(i => i.kind === "casual");
+  const hits = (icon, title, rows) => rows && rows.length ? `<div class="sec">${ic(icon)}${title}</div>` + rows.map(x =>
+    `<div class="hit"><b>${esc(x.sender)}</b>${x.reason ? `<span class="why">${esc(x.reason.replace(/^\S+\s/, ""))}</span>` : ""}: ${esc(x.text)}${src(x.link, L)}</div>`).join("") : "";
+  const people = (d.people || []).length ? `<div class="sec">${ic("users")}${esc(L.people)}</div>` + d.people.map(p => `<div class="person">
+    <span class="pav" aria-hidden="true">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span>
+    <div><b>${esc(p.name)}</b><span class="pmeta">${p.n_msgs ? `<span>${esc(msgs(p.n_msgs))}</span>` : ""}${counts(p.media)}</span>
+    <div class="hlt">${boldMarks(p.summary)}${src((p.links || [])[0], L)}</div></div></div>`).join("") : "";
+  const media = (d.media || []).length ? `<div class="sec">${ic("image")}${esc(L.media)}</div><div class="mchips">` + d.media.map(m => tme(m.link)
+    ? `<a class="mchip" href="${esc(m.link)}" target="_blank" rel="noopener">${ic(MEDIA_ICON[m.kind] || "file")}${esc(m.sender)}</a>`
+    : `<span class="mchip">${ic(MEDIA_ICON[m.kind] || "file")}${esc(m.sender)}</span>`).join("") + "</div>" : "";
+  const q = d.quote ? `<p class="quote">“${esc(d.quote.text)}”<small>${esc(d.quote.name)}</small></p>` : "";
+  const nMedia = (d.media || []).length, nPeople = (d.people || []).length, nHits = (d.mentions || []).length + (d.watch || []).length;
+  const parts = [casual.length && esc(L.casual), nPeople && `${nPeople} ${nPeople === 1 ? "person" : "people"}`,
+    nMedia && `${nMedia} ${nMedia === 1 ? "photo or file" : "photos & files"}`, nHits && `${nHits} for you`].filter(Boolean);
+  const more = parts.length ? `<details class="more"><summary>${ic("down")}${parts.join(", ")}</summary>
+      ${hits("at", esc(L.mentions), d.mentions)}${hits("star", esc(L.watch), d.watch)}
+      ${casual.length ? `<div class="sec">${ic("chat")}${esc(L.casual)}</div><div class="chat">${casual.map(i => esc(i.title)).join(", ")}</div>` : ""}
+      ${people}${media}${q}</details>` : "";
+  return `<article class="dg${swipe ? " swipe" : ""}">
+    <header><h3>${esc(d.group)}</h3>${d.catchup_days ? `<span class="tag">${d.catchup_days}-day catch-up</span>` : ""}
+      <span class="meta">${fmt(d.time)}</span><span class="meta">${esc(msgs(d.n_msgs))}</span></header>
+    ${d.overview ? `<p class="ov">${boldMarks(d.overview)}</p>` : ""}
+    ${serious.length ? `<ul class="pts hlt">` + serious.map((i, n) => {
+      const link = (i.links || []).find(tme);
+      const ti = link ? `<a class="ti" href="${esc(link)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : `<span class="ti">${esc(i.title)}</span>`;
+      return `<li class="${esc(i.importance)}" style="--n:${n}">${ti}${i.summary ? ` <span class="su">${boldMarks(i.summary)}</span>` : ""}</li>`;
+    }).join("") + `</ul>` : ""}
+    ${(d.events || []).length ? events(d.events, L) : ""}
+    ${more}${vote(d)}
+  </article>`;
 }
 function weekly(d) {
   const L = { ...L0, ...(d.labels || {}) };
-  return `<div class="digest"><div class="top"><b>🗓 ${esc(L.weekly)}</b><span>${esc(d.range)}</span></div>
-    ${(d.groups || []).map(g => `<div class="hit"><b>📌 ${esc(g.group)}</b> · ${esc((L.messages || "{n}").replace("{n}", g.n))}<br>
-      🏆 ${esc(L.most_active)}: ${g.top.map(([n, c]) => `${esc(n)} (${c})`).join(", ")}
-      ${g.media.length ? `<br>📷 ${esc(L.most_media)}: ${g.media.map(([n, c]) => `${esc(n)} (${c})`).join(", ")}` : ""}</div>`).join("")}
-    ${(d.quotes || []).length ? `<div class="sec">💬 ${esc(L.quote)}</div>` + d.quotes.map(q => `<div class="quote">“${esc(q.text)}” — ${esc(q.name)}${src(q.link, L)}</div>`).join("") : ""}
-    ${(d.hot || []).length ? `<div class="sec">🔥 ${esc(L.hot)}</div>` + d.hot.map(x => `<div class="hit">${esc(x.title)} <span class="pmeta">${esc(x.group)}</span></div>`).join("") : ""}
-    ${vote(d)}</div>`;
+  const list = (rows) => rows.map(([n, c]) => `${esc(n)} (${c})`).join(", ");
+  return `<article class="dg weekly"><header><h3>${esc(L.weekly)}</h3><span class="meta">${esc(d.range)}</span></header>
+    ${(d.groups || []).map(g => `<div class="wk"><b>${esc(g.group)}</b> <span class="meta">${esc((L.messages || "{n}").replace("{n}", g.n))}</span><br>
+      ${ic("trophy")} ${esc(L.most_active)}: ${list(g.top)}${g.media.length ? `<br>${ic("image")} ${esc(L.most_media)}: ${list(g.media)}` : ""}</div>`).join("")}
+    ${(d.quotes || []).map(q => `<p class="quote">“${esc(q.text)}”<small>${esc(q.name)}, ${esc(q.group)}</small></p>`).join("")}
+    ${(d.hot || []).length ? `<div class="wk">${ic("flame")} ${esc(L.hot)}: ${d.hot.map(x => esc(x.title)).join(", ")}</div>` : ""}
+    ${vote(d)}</article>`;
 }
-const vote = (d) => d.id ? `<div class="vote" data-id="${esc(d.id)}">Was this useful?
-  <button data-v="up" class="${d.vote === "up" ? "on" : ""}">👍</button><button data-v="down" class="${d.vote === "down" ? "on" : ""}">👎</button></div>` : "";
+const vote = (d) => d.id ? `<div class="vote" data-id="${esc(d.id)}">Useful?
+  <button data-v="up" class="${d.vote === "up" ? "on" : ""}" aria-label="Useful" aria-pressed="${d.vote === "up"}">${ic("thumb")}</button>
+  <button data-v="down" class="${d.vote === "down" ? "on" : ""}" aria-label="Not useful" aria-pressed="${d.vote === "down"}">${ic("thumb")}</button></div>` : "";
 $("history").addEventListener("click", async (e) => {
   const b = e.target.closest(".vote button"); if (!b) return;
   const box = b.parentElement, v = b.classList.contains("on") ? "" : b.dataset.v;
   try {
     await api("/api/feedback", { id: box.dataset.id, vote: v });
-    box.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+    box.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x.dataset.v === v); x.setAttribute("aria-pressed", x.dataset.v === v); });
   } catch (err) { alert(err.message); }
 });
 const sorted = (items) => ["high", "medium", "low"].flatMap(lv => items.filter(i => i.importance === lv))
   .concat(items.filter(i => !["high", "medium", "low"].includes(i.importance)));
-// The AI marks key facts with **double asterisks**: show them in bold (after escaping).
+// The AI marks key facts with **double asterisks**: show them highlighted (after escaping).
 function boldMarks(s) {
   const parts = esc((s || "").trim()).split("**");
   if (parts.length % 2 === 0) return parts.join("");
   return parts.map((p, i) => i % 2 && p.trim() ? `<b>${p}</b>` : p).join("");
 }
-function section(title, items, L) {
-  if (!items.length) return "";
-  return `<div class="sec">${title}</div>` + items.map(i => {
-    const link = (i.links || []).find(tme);
-    const ti = link ? `<a class="ti" href="${esc(link)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : `<span class="ti">${esc(i.title)}</span>`;
-    return `<div class="item"><span class="lv ${esc(i.importance)}"></span>
-      <div>${ti}${i.summary ? ` <span class="su">— ${boldMarks(i.summary)}</span>` : ""}</div></div>`;
-  }).join("");
-}
-function chatLine(items, L) {
-  if (!items.length) return "";
-  return `<div class="chat">💬 <b>${esc(L.casual)}:</b> ${items.map(i => esc(i.title)).join(" · ")}</div>`;
-}
 
 // ---------- ask my groups ----------
 $("askBtn").onclick = async () => {
-  const b = $("askBtn"); b.disabled = true; $("askOut").innerHTML = `<div class="answer">Reading your groups and thinking…</div>`;
+  if (!$("askQ").value.trim()) { $("askQ").focus(); return; }
+  const b = $("askBtn"); b.disabled = true; $("askOut").innerHTML = `<div class="answer loading">Reading your groups…</div>`;
   try {
     const r = await api("/api/ask", { question: $("askQ").value, days: Number($("askDays").value) });
-    $("askOut").innerHTML = `<div class="answer">${r.empty ? "No messages in your groups in that time." : esc(r.answer)}${(r.sources || []).length ? "<div style='margin-top:8px'>" + r.sources.map(x => tme(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.group)} ↗</a>` : `<span class="pmeta">${esc(x.group)}</span>`).join("") + "</div>" : ""}</div>`;
+    const srcs = (r.sources || []).map(x => tme(x.link) ? `<a class="mchip" href="${esc(x.link)}" target="_blank" rel="noopener">${ic("ext")}${esc(x.group)}</a>` : `<span class="mchip">${esc(x.group)}</span>`).join("");
+    $("askOut").innerHTML = `<div class="answer">${r.empty ? "No messages in your groups in that time." : esc(r.answer)}${srcs ? `<div class="src">${srcs}</div>` : ""}</div>`;
   } catch (e) { $("askOut").innerHTML = ""; show("askMsg", e.message, false); }
   b.disabled = false;
 };
-$("askQ").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askBtn").click(); });
 
 // ---------- log in ----------
 let loginKey = "";
@@ -676,13 +810,13 @@ $("gSearch").oninput = renderDialogs;
 $("gReload").onclick = loadDialogs;
 $("gSave").onclick = () => act(async () => {
   await api("/api/config", { groups: dialogs.filter(d => d.selected).map(d => ({ id: d.id, title: d.title })) });
-  show("gMsg", "Saved ✓ Your first daily digest comes at your digest time. Go to Overview and click \"Run now\" to try it right away.");
+  show("gMsg", "Saved. Your first digest comes at your daily time, or go to Today and press Run now to get one right away.");
 }, "gMsg");
 
 // ---------- preferences ----------
 const PRESETS = ["Assignments and exam schedules", "Announcements from teachers or admins", "Deadlines and schedules", "Events and meetings",
   "Internships and job openings", "Useful links, files and resources", "Things I need to reply to or act on", "Price changes and deals", "Key decisions and conclusions"];
-$("chips").innerHTML = PRESETS.map(p => `<button class="chip">+ ${p}</button>`).join("");
+$("chips").innerHTML = PRESETS.map(p => `<button class="chip" type="button">+ ${p}</button>`).join("");
 $("chips").querySelectorAll(".chip").forEach((c, i) => c.onclick = () => {
   const t = $("pInterests"); t.value = (t.value.trim() ? t.value.trim().replace(/[.]$/, "") + ", " : "") + PRESETS[i] + ".";
 });
@@ -710,7 +844,7 @@ $("pSave").onclick = () => act(async () => {
     lookback_hours: Number($("pLookback").value) || 24, summary_language: $("pLang").value, timezone: $("pTz").value,
     watch_people: $("pPeople").value, watch_keywords: $("pKeywords").value, forward_media: $("pMedia").checked,
     read_images: $("pImages").checked, transcribe_voice: $("pVoice").checked, weekly_recap: $("pWeekly").checked });
-  show("pMsg", "Saved ✓"); prefsLoaded = false; loadPrefs();
+  show("pMsg", "Settings saved."); prefsLoaded = false; loadPrefs();
 }, "pMsg");
 
 // ---------- start: poll often while something is happening, slowly otherwise ----------
@@ -720,6 +854,7 @@ async function loop() {
   setTimeout(loop, busy ? 2000 : 10000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setTimeout(() => document.querySelectorAll(".sample.swipe").forEach(e => e.classList.remove("swipe")), 2500);
 loop();
 </script>
 </body>
