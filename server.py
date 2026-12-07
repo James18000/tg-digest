@@ -9,6 +9,7 @@ Settings come from environment variables (see README and .env.example):
   TG_API_ID, TG_API_HASH   Telegram app credentials from my.telegram.org (one pair for the whole site)
   GEMINI_API_KEY           Google AI Studio key, shared by all users
   GEMINI_MODEL             optional, default gemini-3.8-flash
+  GEMINI_FALLBACK_MODELS   optional, comma-separated backups when the main model is busy
   DATABASE_URL             Postgres, e.g. a free Neon database. Without it a local SQLite file is used.
   SECRET_KEY               encrypts stored Telegram sessions. Required with DATABASE_URL. Never change it.
   MAX_USERS                optional sign-up limit, default 100
@@ -64,6 +65,9 @@ API_ID = os.getenv("TG_API_ID", "").strip()
 API_HASH = os.getenv("TG_API_HASH", "").strip()
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
+# Used in order when the main model is busy or out of free quota.
+GEMINI_FALLBACKS = [m.strip() for m in (os.getenv("GEMINI_FALLBACK_MODELS")
+                    or "gemini-3.6-flash,gemini-3.5-flash-lite").split(",") if m.strip() and m.strip() != GEMINI_MODEL]
 MAX_USERS = int(os.getenv("MAX_USERS", "100"))
 PORT = int(os.getenv("PORT", "8080"))
 
@@ -348,7 +352,7 @@ class App:
                 ok, message = False, ""
                 try:
                     async with self.telegram(user) as client:
-                        n = await digest.run_for_user(client, self.ai, GEMINI_MODEL, user, log)
+                        n = await digest.run_for_user(client, self.ai, [GEMINI_MODEL, *GEMINI_FALLBACKS], user, log)
                     ok, message = True, f"{n} useful item(s) sent to your Saved Messages"
                     log(f"===== Done: {message} =====")
                 except NotLoggedIn:

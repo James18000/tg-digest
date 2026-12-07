@@ -7,6 +7,7 @@ All of a user's groups go to Gemini in ONE request, to stay within the free tier
 
 from __future__ import annotations
 
+import asyncio
 import html
 from datetime import datetime, timedelta, timezone
 from typing import Callable, List
@@ -154,21 +155,46 @@ def format_for_llm(msgs, tz) -> str:
 
 # ---------- Gemini ----------
 
-async def summarize(ai: genai.Client, model: str, blocks: list[tuple[str, str]],
-                    interests: str, language: str) -> Digest:
+BUSY_CODES = {500, 502, 503, 504}   # Gemini overloaded or a temporary server problem
+RETRY_DELAYS = (5, 15)              # seconds to wait before the 2nd and 3rd try on the same model
+
+
+async def generate(ai: genai.Client, models: list[str], contents: str, config, log):
+    """Call Gemini, retrying when it's busy and moving on to the next model when one is busy,
+    out of free quota (429) or unavailable (404)."""
+    last_error = None
+    for n, model in enumerate(models):
+        if n:
+            log(f"  Trying the backup model {model}...")
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            try:
+                return await ai.aio.models.generate_content(model=model, contents=contents, config=config)
+            except genai_errors.APIError as e:
+                last_error = e
+                if e.code in BUSY_CODES and attempt < len(RETRY_DELAYS):
+                    log(f"  Gemini is busy right now ({e.code}); trying again in {RETRY_DELAYS[attempt]} s...")
+                    await asyncio.sleep(RETRY_DELAYS[attempt])
+                    continue
+                if e.code in BUSY_CODES or e.code in (404, 429):
+                    break        # this model can't help right now: try the next one
+                raise            # e.g. invalid key or unsupported location: another model won't fix it
+    raise last_error
+
+
+async def summarize(ai: genai.Client, models: list[str] | str, blocks: list[tuple[str, str]],
+                    interests: str, language: str, log: Callable[[str], None] = lambda _: None) -> Digest:
+    if isinstance(models, str):
+        models = [models]
     contents = "\n\n".join(
         f'<group number="{i}" title="{html.escape(title, quote=True)}">\n{transcript}\n</group>'
         for i, (title, transcript) in enumerate(blocks, 1)
     )
-    resp = await ai.aio.models.generate_content(
-        model=model,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT.format(interests=interests, language=language),
-            response_mime_type="application/json",
-            response_schema=Digest,
-        ),
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT.format(interests=interests, language=language),
+        response_mime_type="application/json",
+        response_schema=Digest,
     )
+    resp = await generate(ai, models, contents, config, log)
     text = resp.text
     if not text:
         reason = getattr(getattr(resp, "prompt_feedback", None), "block_reason", None)
@@ -183,6 +209,8 @@ async def summarize(ai: genai.Client, model: str, blocks: list[tuple[str, str]],
 def explain_gemini_error(e: genai_errors.APIError) -> str:
     if e.code == 429:
         return "The shared Gemini free quota is used up for now. It will be retried later."
+    if e.code in BUSY_CODES:
+        return "Gemini is overloaded right now (a temporary problem at Google). It will be retried later."
     if "location is not supported" in str(e).lower():
         return ("Gemini doesn't accept requests from this server's location "
                 "(site owner: host the server in a US region such as Render Oregon).")
@@ -221,7 +249,7 @@ def split_message(text: str, limit: int = TG_MSG_LIMIT) -> List[str]:
 
 # ---------- one run for one user ----------
 
-async def run_for_user(client: TelegramClient, ai: genai.Client | None, model: str, user: dict,
+async def run_for_user(client: TelegramClient, ai: genai.Client | None, model: list[str] | str, user: dict,
                        log: Callable[[str], None]) -> int:
     """Digest all of a user's groups. Updates user['state'] and user['history'] in place.
     Returns the number of useful items sent to Saved Messages."""
@@ -262,7 +290,7 @@ async def run_for_user(client: TelegramClient, ai: genai.Client | None, model: s
     log(f"Sending {len(collected)} group(s) to Gemini...")
     try:
         digest = await summarize(ai, model, [(g["title"], t) for g, _, _, t in collected],
-                                 cfg.get("interests") or DEFAULT_INTERESTS, cfg.get("summary_language", "English"))
+                                 cfg.get("interests") or DEFAULT_INTERESTS, cfg.get("summary_language", "English"), log)
     except genai_errors.APIError as e:
         raise DigestError(explain_gemini_error(e))
     except ValueError as e:   # the reply wasn't valid JSON for the schema
