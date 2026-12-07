@@ -6,7 +6,7 @@ Re-run after changing the interface:  python tools/build_demo.py
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = "https://tg-digest-vcrh.onrender.com"
+APP = "https://tg-digest-app.onrender.com"
 
 BANNER = (
     '<div style="background:linear-gradient(90deg,#3b6cf6,#7a5cf6);color:#fff;text-align:center;'

@@ -8,7 +8,7 @@ Every item links back to the original message.
 It's a website: anyone can open it, log in with their own Telegram account and pick their groups.
 Nothing to install, no API keys for users.
 
-**🚀 Open the app: https://tg-digest-vcrh.onrender.com**  
+**🚀 Open the app: https://tg-digest-app.onrender.com**  
 **🌐 Project page & live demo: https://james18000.github.io/tg-digest/**
 
 ## Features
