@@ -2,7 +2,7 @@
 # Render asks for the values marked "sync: false" when you create it (see README).
 services:
   - type: web
-    name: tg-digest
+    name: tg-digest-app
     runtime: python
     plan: free
     region: oregon   # US: Gemini rejects requests from some server IPs elsewhere (e.g. Render Singapore)
