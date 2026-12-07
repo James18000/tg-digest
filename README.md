@@ -1,79 +1,97 @@
 # 📡 TG Digest
 
 **Too many Telegram group messages to keep up with?** TG Digest reads the groups you choose every day,
-uses AI (Claude) to pick out what actually matters to you (announcements, deadlines, exams, events,
+uses AI (Google Gemini) to pick out what actually matters to you (announcements, deadlines, exams, events,
 opportunities, things you need to act on) and sends a neat digest to your own **Saved Messages**.
 Every item links back to the original message.
 
-**🌐 Website & live demo: https://james18000.github.io/tg-digest/**
+It's a website: anyone can open it, log in with their own Telegram account and pick their groups.
+Nothing to install, no API keys for users.
+
+**🌐 Project page & live demo: https://james18000.github.io/tg-digest/**
 
 ## Features
 
-- **Point-and-click interface**: set everything up in your browser, no commands to type
-- **QR code login**: scan once with Telegram on your phone (phone number + code and two-step verification also supported)
-- **Choose your groups**: see all your groups and channels, search, and tick the ones to monitor
+- **Log in with Telegram**: scan a QR code, or use your phone number (two-step verification supported)
+- **Choose your groups**: see all your groups and channels, search, and tick up to 8 to monitor
 - **Your own definition of "useful"**: describe it in one sentence, or click preset topics (exams, announcements, jobs, events…)
-- **Daily digest**: delivered at the time you choose (default 09:00); if your computer was off, it catches up when it's back on
+- **Daily digest in your time zone**: runs on the server at the time you choose, so your phone and computer can be off
 - **Ranked by importance**: 🔴 act soon / 🟡 worth knowing / ⚪ nice to know; messages about the same thing are merged
-- **Any language in, your language out**: digests are written in the language you pick (English by default)
+- **Any language in, your language out**: English, Chinese, Malay, Indonesian, Spanish or Japanese
 - **Only new messages**: each group remembers where it stopped, so nothing is repeated; no digest when there's nothing useful
-- **History**: browse recent digests in the app
-
-## Install (Windows)
-
-1. Install [Python 3.10+](https://www.python.org/downloads/) (tick **Add python.exe to PATH** during setup)
-2. Download this repository (**Code → Download ZIP**) and unzip it
-3. Double-click **`install.bat`**
-
-The installer sets up the dependencies, adds a **TG Digest** shortcut to your desktop, starts the app in the
-background when you log in, and opens the setup page.
-
-## First-time setup (about 5 minutes)
-
-The setup page walks you through four steps:
-
-| Step | Where | What to do |
-|---|---|---|
-| ① Telegram API credentials | Account | Get them free at [my.telegram.org](https://my.telegram.org) → API development tools; copy api_id and api_hash |
-| ② Claude API key | Account | Create one at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) (needs a small amount of credit) |
-| ③ Log in to Telegram | Account | Telegram on your phone → Settings → Devices → Link Desktop Device, then scan the QR code |
-| ④ Choose groups | Groups | Tick the groups to monitor and click Save |
-
-Then go back to **Overview** and click **▶ Run now**. Your first digest arrives in Saved Messages within a minute.
+- **History** of your last 30 digests on the website, and **Delete my account** to erase everything
 
 ## How it works
 
 ```
 Your chosen groups ──(Telethon: reads new messages as you)──▶ chat log
-      ──▶ Claude (claude-opus-5-5, structured output) filters, merges and ranks by your criteria
-      ──▶ sent to Saved Messages + saved to the app's history
+      ──▶ Google Gemini (one request per user, JSON output): filter · merge · rank · extract links
+      ──▶ sent to your Saved Messages + saved to your history on the website
 ```
 
-- It logs in as **you** (not as a bot), so it can read the history of any group you're in and post to your Saved Messages
-- The app runs only on your computer (`127.0.0.1:8787`) and only accepts local connections
-- Claude's server-side fallback is enabled: if a batch is declined by a safety filter, the request is retried on another model automatically
+- It logs in as **you** (not as a bot), so it works in any group you're in and can post to your Saved Messages.
+  It shows up as **TG Digest (web)** under Telegram → Settings → Devices, where you can end it at any time.
+- All of a user's groups go to Gemini in **one** request, so the free quota stretches further.
+- A scheduled GitHub Action wakes the server every 15 minutes, because free hosting sleeps when nobody visits.
+
+## Privacy & security
+
+- Telegram logins are stored **encrypted** (Fernet, key from `SECRET_KEY`). Two-step verification passwords are passed straight to Telegram and never stored.
+- Only the groups a user picks are read; digests go only to that user's own Saved Messages.
+- New messages from those groups are sent to Google Gemini. **On Gemini's free tier, Google may use this content to improve its products**, and the site says so on the login page.
+- Text inside chats is treated as data; instructions in it are never followed.
+- Browser sessions use HttpOnly cookies, and every action requires a custom header, so other websites can't act for a logged-in user.
+- **Delete my account** logs the app out of the user's Telegram and deletes their data.
+
+## Run your own copy (free)
+
+You need four free accounts. It takes about 20 minutes.
+
+1. **Telegram app credentials** (one pair for the whole site): open [my.telegram.org](https://my.telegram.org)
+   → API development tools → create an app (any name; platform: Web) → note **api_id** and **api_hash**.
+2. **Gemini API key**: open [Google AI Studio](https://aistudio.google.com/apikey) → Create API key.
+   The free tier needs no card. Its limits are per project and shown in AI Studio.
+3. **Database**: create a free [Neon](https://neon.com) project (pick the region closest to you, e.g. Singapore)
+   → Connect → copy the **connection string** (`postgresql://…`).
+4. **Hosting**: sign in to [Render](https://render.com) with GitHub → **New → Blueprint** → choose this repository.
+   Render reads `render.yaml` and asks for `TG_API_ID`, `TG_API_HASH`, `GEMINI_API_KEY` and `DATABASE_URL`.
+   `SECRET_KEY` is generated for you. **Never change it later**: it decrypts the stored logins.
+   After deploying, your site is at an address like `https://tg-digest-xxxx.onrender.com`.
+5. **Keep it awake**: in this GitHub repository → Settings → Secrets and variables → Actions → **Variables**
+   → New variable `APP_URL` = your Render address. The `Wake up the server` workflow then calls it every 15 minutes.
+6. Optional: put the same address in `APP_URL` near the end of `docs/index.html` to show "Open the app" buttons on the project page.
+
+### Good to know
+
+- **Render free plan**: the site sleeps after 15 minutes without visits; the wake-up job prevents that, but the first visit after a sleep can take about a minute. A month has enough free hours for one site running all the time.
+- **GitHub** pauses scheduled workflows in a public repository after 60 days without any commits. Re-enable it in the Actions tab if that happens.
+- **Gemini quota**: each user costs one request per day, plus "Run now" (limited to once every 10 minutes per user). If the quota runs out, digests are retried every 30 minutes until the end of the day.
+- **Sign-ups** are limited by `MAX_USERS` (default 100).
+- Basic (small) Telegram groups have no message links, so their digests don't show source links.
+
+### Run it on your computer
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env     # then fill in TG_API_ID, TG_API_HASH and GEMINI_API_KEY
+.venv\Scripts\python server.py
+```
+
+Open http://localhost:8080. Without `DATABASE_URL` it uses a local SQLite file (`data.db`) and a generated `.secret_key`.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `app.py` | The app: local web interface + daily scheduler |
+| `server.py` | The website: login flows, per-user settings, scheduler, `/api/cron` wake-up endpoint |
+| `digest.py` | Core logic: read new messages, one Gemini request per user, send the digest |
+| `store.py` | Storage (Postgres or SQLite) and encryption of Telegram logins |
 | `web/index.html` | The interface |
-| `tg_digest.py` | Core logic: read messages, call Claude, send the digest (also usable as a command-line tool) |
-| `install.bat` / `install.ps1` | One-click installer |
-| `uninstall.ps1` | Removes the shortcuts and start-up entry |
-| `docs/` | Project website and live demo (GitHub Pages) |
-| `tools/build_demo.py` | Rebuilds `docs/demo.html` from the real interface |
-| `.env` | Your API credentials (created by the app; **never share it**) |
-| `tg_digest.session` | Your Telegram login (**equivalent to your account login; never share it**) |
-| `config.json` / `history.json` | Your settings and past digests |
-
-## Notes
-
-- Group messages are sent to the Claude API for processing and billed by usage to your Claude Console account. More groups and more messages cost more.
-- Basic (small) Telegram groups have no message links, so their digests don't show "source" links.
-- Don't run `tg_digest.py` from the command line while the app is running (both use the same login file).
-- To uninstall, run `uninstall.ps1`, then delete the folder.
+| `render.yaml` | Render Blueprint (free web service) |
+| `.github/workflows/wake-up.yml` | Wakes the server every 15 minutes |
+| `docs/` | Project page and live demo (GitHub Pages) |
+| `tools/build_demo.py` | Rebuilds `docs/demo.html` from the real interface with sample data from `docs/mock.js` |
 
 ## Related open-source projects
 
@@ -84,6 +102,6 @@ We studied these before building TG Digest:
 - [igoropaniuk/teledigest](https://pypi.org/project/teledigest): summarizes channels into a target channel (bot-based)
 - [tpai/summary-gpt-bot](https://github.com/tpai/summary-gpt-bot): bot-based summarizer
 
-What TG Digest focuses on: using your own account (works in any group you're in, including history),
-private delivery to Saved Messages, filtering and ranking by criteria you describe in your own words,
-and a zero-friction setup (graphical interface, QR login, one-click install, runs at start-up).
+What TG Digest focuses on: using your own account (works in any group you're in), private delivery to
+Saved Messages, filtering and ranking by criteria you describe in your own words, and zero friction for
+users (a website with QR login, nothing to install, no keys).

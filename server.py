@@ -1,0 +1,873 @@
+"""
+TG Digest: public web app for many users.
+
+Anyone can open the site, log in with their own Telegram account and pick their groups. Every day at the
+time they choose, the useful information from those groups is summarized by Google Gemini and sent to
+their own Saved Messages.
+
+Settings come from environment variables (see README and .env.example):
+  TG_API_ID, TG_API_HASH   Telegram app credentials from my.telegram.org (one pair for the whole site)
+  GEMINI_API_KEY           Google AI Studio key, shared by all users
+  GEMINI_MODEL             optional, default gemini-3.8-flash
+  DATABASE_URL             Postgres, e.g. a free Neon database. Without it a local SQLite file is used.
+  SECRET_KEY               encrypts stored Telegram sessions. Required with DATABASE_URL. Never change it.
+  MAX_USERS                optional sign-up limit, default 100
+  PORT                     optional, default 8080
+
+    python server.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import functools
+import os
+import re
+import secrets
+import sys
+import time
+import traceback
+from collections import deque
+from contextlib import asynccontextmanager
+from datetime import datetime, time as dtime, timedelta, timezone
+from pathlib import Path
+
+import qrcode
+import qrcode.image.svg
+from aiohttp import web
+from dotenv import load_dotenv
+from telethon import TelegramClient
+from telethon.errors import (
+    AuthKeyDuplicatedError,
+    AuthKeyUnregisteredError,
+    FloodWaitError,
+    PasswordHashInvalidError,
+    PhoneCodeExpiredError,
+    PhoneCodeInvalidError,
+    PhoneNumberBannedError,
+    PhoneNumberInvalidError,
+    SessionExpiredError,
+    SessionPasswordNeededError,
+    SessionRevokedError,
+    UserDeactivatedBanError,
+    UserDeactivatedError,
+)
+from telethon.sessions import StringSession
+
+import digest
+from store import Crypto, Store
+
+BASE = Path(__file__).resolve().parent
+load_dotenv(BASE / ".env")
+
+API_ID = os.getenv("TG_API_ID", "").strip()
+API_HASH = os.getenv("TG_API_HASH", "").strip()
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
+MAX_USERS = int(os.getenv("MAX_USERS", "100"))
+PORT = int(os.getenv("PORT", "8080"))
+
+SESSION_COOKIE, LOGIN_COOKIE = "tgd_session", "tgd_login"
+RETRY_MINUTES = 30            # a failed daily run is retried this often (until the day ends)
+MANUAL_COOLDOWN = 10 * 60     # seconds between "Run now" clicks, to protect the shared Gemini quota
+LOGIN_TTL = 10 * 60           # an unfinished login is dropped after this many seconds
+MAX_PENDING_LOGINS = 40
+MAX_PENDING_PER_IP = 3
+SESSION_ENDED = (AuthKeyUnregisteredError, SessionRevokedError, SessionExpiredError,
+                 UserDeactivatedError, UserDeactivatedBanError, AuthKeyDuplicatedError)
+
+
+class NotLoggedIn(Exception):
+    pass
+
+
+class LoginRefused(Exception):
+    pass
+
+
+# ---------- small helpers ----------
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def parse_iso(s: str | None) -> datetime | None:
+    return datetime.fromisoformat(s) if s else None
+
+
+def default_config(tz: str = "UTC") -> dict:
+    return {
+        "groups": [],
+        "interests": digest.DEFAULT_INTERESTS,
+        "daily_time": "09:00",
+        "enabled": True,
+        "lookback_hours": 24,
+        "summary_language": "English",
+        "timezone": digest.valid_tz(tz),
+    }
+
+
+def next_due(user: dict) -> datetime | None:
+    """When this user's next daily digest should run (None = not scheduled)."""
+    cfg = user["config"]
+    if user.get("status") != "active" or not cfg.get("enabled") or not cfg.get("groups"):
+        return None
+    tz = digest.user_tz(cfg)
+    hh, mm = map(int, cfg["daily_time"].split(":"))
+    local_now = now_utc().astimezone(tz)
+    today_at = datetime.combine(local_now.date(), dtime(hh, mm), tzinfo=tz)
+    tomorrow_at = datetime.combine(local_now.date() + timedelta(days=1), dtime(hh, mm), tzinfo=tz)
+    last_ok, last_try = parse_iso(user.get("last_success")), parse_iso(user.get("last_attempt"))
+    created = parse_iso(user.get("created_at"))
+    if (last_ok and last_ok >= today_at) or (created and created > today_at and not last_try):
+        return tomorrow_at        # done today (or signed up after today's time: start tomorrow)
+    if last_try and last_try >= today_at:
+        return max(today_at, last_try + timedelta(minutes=RETRY_MINUTES))   # failed today: retry later
+    return today_at
+
+
+def qr_svg(data: str) -> str:
+    img = qrcode.make(data, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
+    return img.to_string(encoding="unicode")
+
+
+def friendly(e: Exception) -> str:
+    t = str(e)
+    if "api_id/api_hash" in t or "API_ID_INVALID" in t:
+        return "The site's Telegram API ID/hash is wrong (site owner: check TG_API_ID and TG_API_HASH)."
+    if isinstance(e, FloodWaitError) or "FLOOD_WAIT" in t or "wait of" in t.lower():
+        return "Too many attempts. Telegram asks you to wait a while and try again."
+    if isinstance(e, PhoneNumberBannedError):
+        return "Telegram says this phone number is banned."
+    return t
+
+
+def make_client(session: str = "", updates: bool = True) -> TelegramClient:
+    # The device name is what users see under Telegram > Settings > Devices.
+    return TelegramClient(StringSession(session), int(API_ID), API_HASH,
+                          device_model="TG Digest (web)", system_version="Server", app_version="2.0",
+                          receive_updates=updates)   # QR login needs updates; digest runs don't
+
+
+class Pending:
+    """A login that is in progress in someone's browser."""
+
+    def __init__(self, token: str, ip: str, tz: str) -> None:
+        self.token, self.ip, self.tz = token, ip, digest.valid_tz(tz)
+        self.client = make_client()
+        self.stage = "idle"     # idle | qr_loading | qr | code_sent | need_password | done
+        self.svg = self.error = self.phone = self.phone_code_hash = None
+        self.task: asyncio.Task | None = None
+        self.user_id: int | None = None
+        self.created = time.monotonic()
+
+    def fail(self, msg: str) -> None:
+        self.stage, self.svg, self.error = "idle", None, msg
+
+    def view(self) -> dict:
+        return {"stage": self.stage, "svg": self.svg if self.stage == "qr" else None, "error": self.error}
+
+    async def close(self) -> None:
+        if self.task and not self.task.done():
+            self.task.cancel()
+        try:
+            await self.client.disconnect()
+        except Exception:
+            pass
+
+
+# ---------- the app ----------
+
+class App:
+    def __init__(self) -> None:
+        self.store = Store()
+        self.crypto: Crypto | None = None
+        self.ai = None
+        if GEMINI_KEY:
+            from google import genai
+            self.ai = genai.Client(api_key=GEMINI_KEY)
+        self.pending: dict[str, Pending] = {}
+        self.locks: dict[int, asyncio.Lock] = {}       # guards read-modify-write of a user's data
+        self.tg_locks: dict[int, asyncio.Lock] = {}    # one Telegram connection per user at a time
+        self.logs: dict[int, deque] = {}
+        self.running: set[int] = set()
+        self.due: dict[int, float] = {}                # user id -> timestamp of the next daily run
+        self.run_slots = asyncio.Semaphore(2)
+        self.cycle_lock = asyncio.Lock()
+        self.tasks: list[asyncio.Task] = []
+
+    @property
+    def telegram_ready(self) -> bool:
+        return bool(API_ID.isdigit() and API_HASH)
+
+    def lock(self, uid: int) -> asyncio.Lock:
+        return self.locks.setdefault(uid, asyncio.Lock())
+
+    def tg_lock(self, uid: int) -> asyncio.Lock:
+        return self.tg_locks.setdefault(uid, asyncio.Lock())
+
+    async def update_user(self, uid: int, fn) -> dict | None:
+        async with self.lock(uid):
+            user = await self.store.get_user(uid)
+            if user is None:
+                return None
+            fn(user)
+            await self.store.save_user(user)
+        self.reschedule(user)
+        return user
+
+    def reschedule(self, user: dict) -> None:
+        nd = next_due(user)
+        if nd:
+            self.due[user["id"]] = nd.timestamp()
+        else:
+            self.due.pop(user["id"], None)
+
+    def logger(self, uid: int, tz):
+        buf = self.logs.setdefault(uid, deque(maxlen=200))
+
+        def log(line: str) -> None:
+            buf.append(f"[{datetime.now(tz).strftime('%H:%M:%S')}] {line}")
+        return log
+
+    # --- Telegram access for a logged-in user ---
+
+    @asynccontextmanager
+    async def telegram(self, user: dict):
+        session = self.crypto.decrypt(user["session_enc"]) if user.get("session_enc") else None
+        if not session:
+            raise NotLoggedIn
+        async with self.tg_lock(user["id"]):
+            client = make_client(session, updates=False)
+            try:
+                await client.connect()
+                if not await client.is_user_authorized():
+                    raise NotLoggedIn
+                yield client
+            except SESSION_ENDED:
+                raise NotLoggedIn
+            finally:
+                await client.disconnect()
+
+    async def mark_logged_out(self, user: dict) -> None:
+        def fn(u):
+            if u.get("session_enc") == user.get("session_enc"):   # not if they have logged in again since
+                u.update(status="logged_out", last_result="error",
+                         last_message="Your Telegram login has ended. Log in again to keep getting digests.")
+        await self.update_user(user["id"], fn)
+
+    # --- logins ---
+
+    async def complete_login(self, p: Pending) -> None:
+        me = await p.client.get_me()
+        session = p.client.session.save()
+        uid = me.id
+        old_session = None
+        async with self.lock(uid):
+            user = await self.store.get_user(uid)
+            if user is None:
+                if await self.store.count_users() >= MAX_USERS:
+                    await p.client.log_out()
+                    raise LoginRefused("Sorry, this service is full right now. Please try again later.")
+                user = {"id": uid, "config": default_config(p.tz), "state": {}, "history": [],
+                        "created_at": iso(now_utc())}
+            elif user.get("session_enc"):
+                old_session = self.crypto.decrypt(user["session_enc"])
+            user.update(
+                name=" ".join(x for x in [me.first_name, me.last_name] if x) or me.username or "Telegram user",
+                username=me.username, session_enc=self.crypto.encrypt(session), status="active",
+            )
+            await self.store.save_user(user)
+        self.reschedule(user)
+        p.stage, p.user_id, p.svg, p.error = "done", uid, None, None
+        await p.client.disconnect()
+        print(f"[login] user {uid} logged in", flush=True)
+        if old_session and old_session != session:
+            self.tasks.append(asyncio.create_task(self.retire_session(old_session)))
+
+    async def retire_session(self, session: str) -> None:
+        """Log out the user's previous TG Digest session so it doesn't linger in their device list."""
+        client = make_client(session, updates=False)
+        try:
+            await asyncio.wait_for(self._log_out(client), 30)
+        except Exception:
+            pass
+        finally:
+            await client.disconnect()
+
+    @staticmethod
+    async def _log_out(client: TelegramClient) -> None:
+        await client.connect()
+        if await client.is_user_authorized():
+            await client.log_out()
+
+    async def qr_loop(self, p: Pending) -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 300   # keep showing fresh QR codes for up to 5 minutes
+        try:
+            qr = await p.client.qr_login()
+            while True:
+                p.stage, p.svg, p.error = "qr", qr_svg(qr.url), None
+                remaining = (qr.expires - datetime.now(qr.expires.tzinfo)).total_seconds()
+                try:
+                    await qr.wait(timeout=max(5, remaining - 1))
+                    break
+                except asyncio.TimeoutError:
+                    if loop.time() > deadline:
+                        p.fail("The QR code expired. Generate a new one.")
+                        return
+                    await qr.recreate()   # a QR code is only valid for ~30 s
+            await self.complete_login(p)
+        except SessionPasswordNeededError:
+            p.stage, p.svg = "need_password", None
+        except LoginRefused as e:
+            p.fail(str(e))
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            p.fail(f"QR login failed: {friendly(e)}")
+
+    # --- digest runs ---
+
+    async def run_user(self, uid: int, reason: str) -> None:
+        if uid in self.running:
+            return
+        self.running.add(uid)
+        try:
+            async with self.run_slots:
+                user = await self.store.get_user(uid)
+                if not user or user.get("status") != "active":
+                    return
+                log = self.logger(uid, digest.user_tz(user["config"]))
+                await self.update_user(uid, lambda u: u.update(last_attempt=iso(now_utc())))
+                log(f"===== Digest started ({reason}) =====")
+                ok, message = False, ""
+                try:
+                    async with self.telegram(user) as client:
+                        n = await digest.run_for_user(client, self.ai, GEMINI_MODEL, user, log)
+                    ok, message = True, f"{n} useful item(s) sent to your Saved Messages"
+                    log(f"===== Done: {message} =====")
+                except NotLoggedIn:
+                    log("✗ Your Telegram login has ended. Log in again.")
+                    await self.mark_logged_out(user)
+                    print(f"[run] user {uid}: session ended", flush=True)
+                    return
+                except digest.DigestError as e:
+                    message = str(e)
+                    log(f"✗ {message}")
+                except FloodWaitError as e:
+                    message = f"Telegram asked us to slow down (wait {e.seconds} s). It will be retried later."
+                    log(f"✗ {message}")
+                except Exception as e:
+                    message = "Something went wrong. It will be retried later."
+                    log(f"✗ Error: {e!r}")
+                    traceback.print_exc()
+
+                def save(u):
+                    # Keep progress even after an error: only groups that were really sent are marked as read.
+                    u["state"] = user.get("state", {})
+                    u["history"] = user.get("history", [])
+                    u["last_result"] = "ok" if ok else "error"
+                    u["last_message"] = message
+                    if ok:
+                        u["last_success"] = iso(now_utc())
+                await self.update_user(uid, save)
+                print(f"[run] user {uid}: {'ok' if ok else 'error'} ({reason})", flush=True)
+        except Exception:
+            traceback.print_exc()
+            self.due[uid] = time.time() + RETRY_MINUTES * 60
+        finally:
+            self.running.discard(uid)
+
+    async def load_schedule(self) -> None:
+        for uid in await self.store.user_ids():
+            user = await self.store.get_user(uid)
+            if user:
+                self.reschedule(user)
+        print(f"[schedule] {len(self.due)} user(s) scheduled", flush=True)
+
+    async def cycle(self) -> None:
+        """Run every digest that is due. Safe to call often."""
+        if self.cycle_lock.locked():
+            return
+        async with self.cycle_lock:
+            for uid, t in sorted(self.due.items(), key=lambda kv: kv[1]):
+                if t <= time.time() and uid not in self.running:
+                    await self.run_user(uid, "daily schedule")
+
+    async def scheduler(self) -> None:
+        while True:
+            try:
+                await self.cycle()
+            except Exception:
+                traceback.print_exc()
+            await asyncio.sleep(30)
+
+    async def janitor(self) -> None:
+        last_sessions_cleanup = 0.0
+        while True:
+            await asyncio.sleep(60)
+            try:
+                for token, p in list(self.pending.items()):
+                    if time.monotonic() - p.created > LOGIN_TTL:
+                        self.pending.pop(token, None)
+                        await p.close()
+                self.tasks[:] = [t for t in self.tasks if not t.done()]
+                if time.time() - last_sessions_cleanup > 3600:
+                    await self.store.delete_expired_sessions()
+                    last_sessions_cleanup = time.time()
+            except Exception:
+                traceback.print_exc()
+
+    # --- view of a user for the browser ---
+
+    def user_view(self, u: dict) -> dict:
+        cfg = u["config"]
+        nd = next_due(u)
+        last_manual = u.get("last_manual") or 0
+        return {
+            "name": u.get("name"),
+            "username": u.get("username"),
+            "status": u.get("status"),
+            "running": u["id"] in self.running,
+            "logs": list(self.logs.get(u["id"], []))[-150:],
+            "groups": len(cfg["groups"]),
+            "enabled": cfg["enabled"],
+            "daily_time": cfg["daily_time"],
+            "timezone": cfg["timezone"],
+            "next_run": iso(nd) if nd else None,
+            "last_success": u.get("last_success"),
+            "last_result": u.get("last_result"),
+            "last_message": u.get("last_message"),
+            "run_wait": max(0, int(last_manual + MANUAL_COOLDOWN - time.time())),
+        }
+
+
+A = App()
+routes = web.RouteTableDef()
+
+
+# ---------- HTTP plumbing ----------
+
+def is_https(request: web.Request) -> bool:
+    return request.secure or request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https"
+
+
+def client_ip(request: web.Request) -> str:
+    fwd = request.headers.get("X-Forwarded-For", "")
+    return fwd.split(",")[0].strip() if fwd else (request.remote or "?")
+
+
+def set_cookie(request, resp, name: str, value: str, max_age: int) -> None:
+    resp.set_cookie(name, value, max_age=max_age, path="/", httponly=True, samesite="Lax", secure=is_https(request))
+
+
+def err(msg: str, status: int = 400):
+    return web.json_response({"ok": False, "error": msg}, status=status)
+
+
+def ok(**kw):
+    return web.json_response({"ok": True, **kw})
+
+
+async def body(request) -> dict:
+    try:
+        data = await request.json()
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                               "style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+}
+
+
+@web.middleware
+async def guard(request: web.Request, handler):
+    # A custom header on every POST: other websites can't send it, so they can't act for a logged-in visitor.
+    if request.method == "POST" and request.headers.get("X-TGD") != "1":
+        return web.Response(status=403, text="forbidden")
+    try:
+        resp = await handler(request)
+    except web.HTTPException:
+        raise
+    except Exception:
+        traceback.print_exc()
+        resp = err("Server error, please try again.", 500)
+    resp.headers.update(SECURITY_HEADERS)
+    return resp
+
+
+async def current_user(request) -> dict | None:
+    uid = await A.store.session_user(request.cookies.get(SESSION_COOKIE))
+    return await A.store.get_user(uid) if uid else None
+
+
+def need_user(handler):
+    @functools.wraps(handler)
+    async def wrapper(request):
+        user = await current_user(request)
+        if not user:
+            return err("Please log in again.", 401)
+        return await handler(request, user)
+    return wrapper
+
+
+async def finish_login(request, resp, p: Pending) -> None:
+    """Turn a finished Telegram login into a browser session."""
+    if p.stage != "done" or p.user_id is None:
+        return
+    token = await A.store.create_session(p.user_id)
+    set_cookie(request, resp, SESSION_COOKIE, token, 30 * 86400)
+    resp.del_cookie(LOGIN_COOKIE, path="/")
+    A.pending.pop(p.token, None)
+
+
+def get_pending(request) -> Pending | None:
+    return A.pending.get(request.cookies.get(LOGIN_COOKIE, ""))
+
+
+async def start_pending(request, tz: str) -> Pending | str:
+    """Reuse this browser's login in progress, or start a new one. Returns an error message on failure."""
+    p = get_pending(request)
+    if p and p.stage != "done" and p.client.is_connected():
+        return p
+    if p:
+        A.pending.pop(p.token, None)
+        await p.close()
+    if not A.telegram_ready:
+        return "This site isn't set up yet (site owner: set TG_API_ID and TG_API_HASH)."
+    ip = client_ip(request)
+    if len(A.pending) >= MAX_PENDING_LOGINS:
+        return "Too many people are logging in right now. Please try again in a few minutes."
+    if sum(1 for x in A.pending.values() if x.ip == ip) >= MAX_PENDING_PER_IP:
+        return "Too many login attempts from your network. Please wait a few minutes."
+    p = Pending(secrets.token_urlsafe(24), ip, tz)
+    try:
+        await p.client.connect()
+    except Exception as e:
+        await p.close()
+        return f"Couldn't connect to Telegram: {friendly(e)}"
+    A.pending[p.token] = p
+    return p
+
+
+def with_login_cookie(request, p: Pending, **kw):
+    resp = ok(**kw)
+    set_cookie(request, resp, LOGIN_COOKIE, p.token, LOGIN_TTL)
+    return resp
+
+
+# ---------- pages ----------
+
+@routes.get("/")
+async def index(_):
+    return web.FileResponse(BASE / "web" / "index.html", headers={"Cache-Control": "no-store"})
+
+
+@routes.get("/healthz")
+async def healthz(_):
+    return web.Response(text="ok")
+
+
+@routes.get("/api/cron")
+async def cron(_):
+    # Called by a scheduled GitHub Action to wake the server and run any digests that are due.
+    A.tasks.append(asyncio.create_task(A.cycle()))
+    A.tasks[:] = [t for t in A.tasks if not t.done()]
+    return ok()
+
+
+# ---------- status and login ----------
+
+@routes.get("/api/status")
+async def status(request):
+    user = await current_user(request)
+    p = get_pending(request)
+    finished = p if (p and p.stage == "done") else None
+    if finished:
+        user, p = await A.store.get_user(finished.user_id), None
+    resp = ok(site={"telegram": A.telegram_ready, "ai": A.ai is not None, "model": GEMINI_MODEL},
+              user=A.user_view(user) if user else None,
+              login=p.view() if p else {"stage": "idle", "svg": None, "error": None})
+    if finished:
+        await finish_login(request, resp, finished)
+    return resp
+
+
+@routes.post("/api/login/qr")
+async def login_qr(request):
+    p = await start_pending(request, (await body(request)).get("timezone", "UTC"))
+    if isinstance(p, str):
+        return err(p)
+    if p.task and not p.task.done():
+        p.task.cancel()
+    p.stage, p.svg, p.error = "qr_loading", None, None
+    p.task = asyncio.create_task(A.qr_loop(p))
+    return with_login_cookie(request, p)
+
+
+@routes.post("/api/login/phone")
+async def login_phone(request):
+    data = await body(request)
+    phone = re.sub(r"[\s\-()]", "", str(data.get("phone", "")))
+    if not re.fullmatch(r"\+\d{6,15}", phone):
+        return err("Include your country code, e.g. +60123456789")
+    p = await start_pending(request, data.get("timezone", "UTC"))
+    if isinstance(p, str):
+        return err(p)
+    if p.task and not p.task.done():
+        p.task.cancel()
+    try:
+        r = await p.client.send_code_request(phone)
+    except PhoneNumberInvalidError:
+        return err("That phone number is invalid")
+    except Exception as e:
+        return err(f"Couldn't send the login code: {friendly(e)}")
+    p.phone, p.phone_code_hash = phone, r.phone_code_hash
+    p.stage, p.svg, p.error = "code_sent", None, None
+    return with_login_cookie(request, p)
+
+
+@routes.post("/api/login/code")
+async def login_code(request):
+    p = get_pending(request)
+    if not p or p.stage != "code_sent":
+        return err("This login has expired. Please start again.")
+    code = re.sub(r"\D", "", str((await body(request)).get("code", "")))
+    try:
+        await p.client.sign_in(phone=p.phone, code=code, phone_code_hash=p.phone_code_hash)
+        await A.complete_login(p)
+    except SessionPasswordNeededError:
+        p.stage = "need_password"
+        return ok()
+    except (PhoneCodeInvalidError, PhoneCodeExpiredError):
+        return err("The code is wrong or has expired")
+    except LoginRefused as e:
+        p.fail(str(e))
+        return err(str(e))
+    except Exception as e:
+        return err(f"Login failed: {friendly(e)}")
+    resp = ok(done=True)
+    await finish_login(request, resp, p)
+    return resp
+
+
+@routes.post("/api/login/password")
+async def login_password(request):
+    p = get_pending(request)
+    if not p or p.stage != "need_password":
+        return err("This login has expired. Please start again.")
+    password = str((await body(request)).get("password", ""))
+    try:
+        await p.client.sign_in(password=password)
+        await A.complete_login(p)
+    except PasswordHashInvalidError:
+        return err("Wrong two-step verification password")
+    except LoginRefused as e:
+        p.fail(str(e))
+        return err(str(e))
+    except Exception as e:
+        return err(f"Login failed: {friendly(e)}")
+    resp = ok(done=True)
+    await finish_login(request, resp, p)
+    return resp
+
+
+@routes.post("/api/login/cancel")
+async def login_cancel(request):
+    p = get_pending(request)
+    if p:
+        A.pending.pop(p.token, None)
+        await p.close()
+    resp = ok()
+    resp.del_cookie(LOGIN_COOKIE, path="/")
+    return resp
+
+
+@routes.post("/api/logout")
+async def logout(request):
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        await A.store.delete_session(token)
+    resp = ok()
+    resp.del_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+@routes.post("/api/account/delete")
+@need_user
+async def delete_account(request, user):
+    uid = user["id"]
+    if uid in A.running:
+        return err("A digest is running right now. Try again in a minute.")
+    session = A.crypto.decrypt(user["session_enc"]) if user.get("session_enc") else None
+    if session:
+        await A.retire_session(session)   # removes "TG Digest (web)" from the user's Telegram devices
+    async with A.lock(uid):
+        await A.store.delete_user(uid)
+    A.due.pop(uid, None)
+    A.logs.pop(uid, None)
+    print(f"[account] user {uid} deleted their account", flush=True)
+    resp = ok()
+    resp.del_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+# ---------- groups, preferences, runs, history ----------
+
+@routes.get("/api/dialogs")
+@need_user
+async def dialogs(request, user):
+    if user["id"] in A.running:
+        return err("A digest is running right now. Try again in a minute.")
+    selected = {g["id"] for g in user["config"]["groups"]}
+    out = []
+    try:
+        async with A.telegram(user) as client:
+            async for d in client.iter_dialogs():
+                if d.is_group or (d.is_channel and not d.is_user):
+                    out.append({
+                        "id": d.id,
+                        "title": d.name,
+                        "kind": "Channel" if (d.is_channel and not d.is_group) else "Group",
+                        "unread": d.unread_count,
+                        "selected": d.id in selected,
+                    })
+    except NotLoggedIn:
+        await A.mark_logged_out(user)
+        return err("Your Telegram login has ended. Log in again.", 401)
+    except Exception as e:
+        return err(f"Couldn't load your groups: {friendly(e)}")
+    return ok(dialogs=out, max_groups=digest.MAX_GROUPS)
+
+
+@routes.get("/api/config")
+@need_user
+async def get_config(request, user):
+    return ok(config=user["config"], languages=digest.LANGUAGES, max_groups=digest.MAX_GROUPS,
+              default_interests=digest.DEFAULT_INTERESTS)
+
+
+@routes.post("/api/config")
+@need_user
+async def save_config(request, user):
+    data = await body(request)
+    changes: dict = {}
+    if "groups" in data:
+        groups, seen = [], set()
+        try:
+            for g in data["groups"]:
+                gid = int(g["id"])
+                if gid not in seen:
+                    seen.add(gid)
+                    groups.append({"id": gid, "title": str(g.get("title", ""))[:128] or str(gid)})
+        except (TypeError, ValueError, KeyError):
+            return err("Invalid group list")
+        if len(groups) > digest.MAX_GROUPS:
+            return err(f"You can pick up to {digest.MAX_GROUPS} groups")
+        changes["groups"] = groups
+    if "interests" in data:
+        text = str(data["interests"]).strip()
+        if len(text) > 1500:
+            return err("Please keep \"what counts as useful\" under 1500 characters")
+        changes["interests"] = text or digest.DEFAULT_INTERESTS
+    if "daily_time" in data:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(data["daily_time"])):
+            return err("Time must be in HH:MM format")
+        changes["daily_time"] = data["daily_time"]
+    if "enabled" in data:
+        changes["enabled"] = bool(data["enabled"])
+    if "lookback_hours" in data:
+        try:
+            changes["lookback_hours"] = max(1, min(72, int(data["lookback_hours"])))
+        except (TypeError, ValueError):
+            return err("Invalid number of hours")
+    if "summary_language" in data:
+        if data["summary_language"] not in digest.LANGUAGES:
+            return err("Unsupported language")
+        changes["summary_language"] = data["summary_language"]
+    if "timezone" in data:
+        if digest.valid_tz(data["timezone"]) != data["timezone"]:
+            return err("Unknown time zone")
+        changes["timezone"] = data["timezone"]
+
+    def fn(u):
+        u["config"].update(changes)
+        if "groups" in changes:   # forget progress for groups that were removed
+            keep = {str(g["id"]) for g in changes["groups"]}
+            u["state"] = {k: v for k, v in u.get("state", {}).items() if k in keep}
+    await A.update_user(user["id"], fn)
+    return ok()
+
+
+@routes.post("/api/run")
+@need_user
+async def run_now(request, user):
+    uid = user["id"]
+    if user.get("status") != "active":
+        return err("Your Telegram login has ended. Log in again first.")
+    if not user["config"]["groups"]:
+        return err("Pick the groups to monitor under Groups first")
+    if A.ai is None:
+        return err("The site has no Gemini API key yet (site owner: set GEMINI_API_KEY)")
+    if uid in A.running:
+        return err("A digest is already running, please wait")
+    wait = int((user.get("last_manual") or 0) + MANUAL_COOLDOWN - time.time())
+    if wait > 0:
+        return err(f"To share the free AI quota fairly, please wait {wait // 60 + 1} more minute(s).")
+    await A.update_user(uid, lambda u: u.update(last_manual=time.time()))
+    A.tasks.append(asyncio.create_task(A.run_user(uid, "manual")))
+    return ok()
+
+
+@routes.get("/api/history")
+@need_user
+async def history(request, user):
+    return ok(history=user.get("history", []))
+
+
+# ---------- start-up ----------
+
+async def on_startup(app) -> None:
+    A.crypto = Crypto()
+    await A.store.open()
+    await A.load_schedule()
+    A.tasks += [asyncio.create_task(A.scheduler()), asyncio.create_task(A.janitor())]
+    print(f"[start] TG Digest on port {PORT} | database: {A.store.kind} | Telegram app: "
+          f"{'ok' if A.telegram_ready else 'MISSING'} | Gemini: {GEMINI_MODEL if A.ai else 'MISSING key'}",
+          flush=True)
+
+
+async def on_cleanup(app) -> None:
+    for t in A.tasks:
+        t.cancel()
+    for p in list(A.pending.values()):
+        await p.close()
+    await A.store.close()
+
+
+def make_app() -> web.Application:
+    app = web.Application(middlewares=[guard], client_max_size=256 * 1024)
+    app.add_routes(routes)
+    app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
+    return app
+
+
+if __name__ == "__main__":
+    if os.getenv("DATABASE_URL") and not os.getenv("SECRET_KEY"):
+        sys.exit("SECRET_KEY must be set when DATABASE_URL is used (it encrypts the stored Telegram logins).")
+    for s in (sys.stdout, sys.stderr):
+        if s is not None and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8")
+    web.run_app(make_app(), host="0.0.0.0", port=PORT, access_log=None, print=None)

@@ -1,10 +1,9 @@
 .env
 .venv/
+.secret_key
+data.db
+data.db-journal
 *.session
 *.session-journal
-state.json
-config.json
-history.json
-app_state.json
 *.log
 __pycache__/

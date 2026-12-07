@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TG Digest — AI picks out what matters in your Telegram groups</title>
-<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Claude to pick out the useful information, and sends you a daily digest in your Saved Messages.">
+<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Google Gemini to pick out the useful information, and sends you a daily digest in your Saved Messages.">
 <style>
   :root { --text: #1d2433; --muted: #5f6778; --line: #e5e8ef; --accent: #3b6cf6; --accent2: #7a5cf6; --soft: #f4f6fa; }
   * { box-sizing: border-box; }
@@ -61,7 +61,8 @@
   .demo-box h2 { text-align: left; color: #fff; } .demo-box p { color: #c9cfee; font-size: 16.5px; margin: 0 0 22px; }
   .demo-box ul { margin: 0; padding-left: 20px; color: #dfe3fa; } .demo-box li { margin: 6px 0; }
   .demo-box .btn.primary { background: #fff; color: #2b2f6b; box-shadow: none; }
-  .install { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: s; }
+  [data-app][hidden] { display: none; }
+  .install { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: s; }
   .install div { background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--line); }
   .install div::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #eaf0ff; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
   .install b { display: block; } .install p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
@@ -86,20 +87,22 @@
 <nav><div class="wrap">
   <a class="logo" href="#"><i>📡</i>TG Digest</a>
   <div class="links">
-    <a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a>
+    <a href="#features">Features</a><a href="#how">How it works</a><a href="#start">Get started</a>
     <a href="https://github.com/James18000/tg-digest">GitHub</a>
-    <a class="btn primary sm" href="demo.html">Try the demo</a>
+    <a class="btn second sm" href="demo.html">Try the demo</a>
+    <a class="btn primary sm" data-app hidden>Open the app</a>
   </div>
 </div></nav>
 
 <header class="hero"><div class="wrap">
   <div>
-    <span class="tag">🤖 Powered by Claude · Open source · Runs on your computer</span>
+    <span class="tag">🤖 Powered by Google Gemini · Free · Nothing to install · Open source</span>
     <h1>Too many group messages?<br><span>Let AI pick out what matters.</span></h1>
     <p class="lead">TG Digest reads the Telegram groups you choose, uses AI to find the announcements, deadlines, exams and opportunities that actually matter to you, and sends a daily digest to your own Saved Messages.</p>
     <div class="cta">
-      <a class="btn primary" href="demo.html">▶ Try the live demo</a>
-      <a class="btn second" href="https://github.com/James18000/tg-digest">⭐ Source code &amp; download</a>
+      <a class="btn primary" data-app hidden>🚀 Open the app</a>
+      <a class="btn second" href="demo.html">▶ Try the live demo</a>
+      <a class="btn second" href="https://github.com/James18000/tg-digest">⭐ Source code</a>
     </div>
   </div>
   <div class="phone">
@@ -137,10 +140,10 @@
   <p class="sub">Set it up once. After that it runs by itself every day.</p>
   <div class="feats">
     <div class="feat"><div class="ic">✅</div><b>You choose the groups</b><p>See all your groups and channels, search them, and tick the ones you want the assistant to read.</p></div>
-    <div class="feat"><div class="ic">💬</div><b>Define "useful" in one sentence</b><p>"Exams, internships, anything I need to reply to." Claude filters by your own words, or pick from preset topics.</p></div>
+    <div class="feat"><div class="ic">💬</div><b>Define "useful" in one sentence</b><p>"Exams, internships, anything I need to reply to." The AI filters by your own words, or pick from preset topics.</p></div>
     <div class="feat"><div class="ic">🚦</div><b>Ranked by importance</b><p>🔴 act soon, 🟡 worth knowing, ⚪ nice to know. Messages about the same thing are merged into one item.</p></div>
     <div class="feat"><div class="ic">🔗</div><b>Jump to the source</b><p>Every item links back to the original message, so you can see the full context in one tap.</p></div>
-    <div class="feat"><div class="ic">⏰</div><b>Daily digest, on time</b><p>Arrives in Saved Messages at the time you choose. If your computer was off, it catches up when it's back on.</p></div>
+    <div class="feat"><div class="ic">⏰</div><b>Daily digest, on time</b><p>Arrives in Saved Messages at the time you choose, in your time zone. It runs on our server, so your phone and computer can be off.</p></div>
     <div class="feat"><div class="ic">🌐</div><b>Any language in, your language out</b><p>Groups can be in any language. Digests come in the language you pick: English, Chinese, Malay and more.</p></div>
   </div>
 </div></section>
@@ -151,7 +154,7 @@
   <div class="flow">
     <div class="step"><span class="n">1</span><b>Read new messages</b><p>Uses your own account to read new messages in the groups you chose, including history. No bot needs to join the group.</p></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="n">2</span><b>AI filters and summarizes</b><p>Claude keeps what matches your criteria, merges duplicates, extracts dates, places and links, and ranks each item.</p></div>
+    <div class="step"><span class="n">2</span><b>AI filters and summarizes</b><p>Google Gemini keeps what matches your criteria, merges duplicates, extracts dates, places and links, and ranks each item.</p></div>
     <div class="arrow">→</div>
     <div class="step"><span class="n">3</span><b>Delivered to Saved Messages</b><p>The digest goes privately to your own Saved Messages, on your phone and computer, with a link to every source.</p></div>
   </div>
@@ -173,48 +176,52 @@
   </div>
 </div></section>
 
-<section class="alt" id="install"><div class="wrap">
-  <h2>Install (Windows)</h2>
-  <p class="sub">First-time setup takes about 5 minutes. After that, it's automatic.</p>
+<section class="alt" id="start"><div class="wrap">
+  <h2>Get started in a minute</h2>
+  <p class="sub">Free, nothing to install, no API keys. Works on a phone or a computer.</p>
   <div class="install">
-    <div><b>Download and run install.bat</b><p>Needs Python 3.10+. Installs everything, adds a desktop icon, and starts at login.</p></div>
-    <div><b>Enter two keys</b><p>A Telegram API ID (free at my.telegram.org) and a Claude API key. Step-by-step help is on the page.</p></div>
-    <div><b>Scan to log in</b><p>Telegram on your phone → Settings → Devices → Link Desktop Device, then scan.</p></div>
-    <div><b>Pick your groups</b><p>Click "Run now" for your first digest. After that, it arrives every day.</p></div>
+    <div><b>Open the app</b><p>It's a website. Any browser works.</p></div>
+    <div><b>Log in with Telegram</b><p>Scan a QR code (Telegram → Settings → Devices → Link Desktop Device) or use your phone number.</p></div>
+    <div><b>Pick your groups</b><p>Click "Run now" for your first digest. After that it arrives every day by itself.</p></div>
   </div>
-  <p style="text-align:center;margin-top:28px"><a class="btn primary" href="https://github.com/James18000/tg-digest">Download from GitHub</a></p>
+  <p style="text-align:center;margin-top:28px">
+    <a class="btn primary" data-app hidden>🚀 Open the app</a>
+    <a class="btn second" href="demo.html">▶ Try the demo first</a>
+  </p>
+  <p class="sub" style="margin:18px auto 0;font-size:15px">Want your own copy? The <a href="https://github.com/James18000/tg-digest#run-your-own-copy">README</a> shows how to host it for free.</p>
 </div></section>
 
 <section><div class="wrap">
   <h2>Under the hood</h2>
-  <p class="sub">Fully open source, running on your own computer.</p>
+  <p class="sub">Fully open source, and it runs on free hosting.</p>
   <div class="tech">
     <div class="card">
       <h3>🧩 Tech stack</h3>
       <ul>
         <li><b>Telethon</b>: connects to Telegram as you (MTProto) to read group history and post to Saved Messages</li>
-        <li><b>Claude API</b> (claude-opus-5-5): structured output with category, importance, summary and source message IDs; server-side fallback enabled</li>
-        <li><b>aiohttp</b>: local web interface and daily scheduler, sharing one async event loop with the Telegram connection</li>
+        <li><b>Google Gemini</b> (gemini-3.8-flash): JSON output with category, importance, summary and source message IDs. All of a user's groups go in one request, so the free quota stretches further</li>
+        <li><b>aiohttp</b>: the website, login flows and a per-user daily scheduler in each user's own time zone</li>
+        <li><b>Postgres (Neon)</b> for storage, <b>Render</b> for hosting, and a <b>GitHub Actions</b> job that wakes the server every 15 minutes</li>
         <li><b>QR login</b>: Telegram's official QR login flow, with two-step verification support</li>
       </ul>
     </div>
     <div class="card">
       <h3>🔒 Privacy &amp; security</h3>
       <ul>
-        <li>Runs only on your computer; the interface only accepts connections from this machine (127.0.0.1)</li>
-        <li>Your login and API keys stay on your computer and are never uploaded anywhere</li>
-        <li>Digests go to your own Saved Messages, which only you can see</li>
-        <li>Group messages are sent only to the Claude API for processing, and any "instructions" inside chats are treated as data, never followed</li>
+        <li>Telegram logins are stored encrypted; two-step verification passwords go straight to Telegram and are never stored</li>
+        <li>Only the groups you pick are read, and digests go only to your own Saved Messages</li>
+        <li>New messages from those groups are sent to Google Gemini for summarizing. On Gemini's free tier Google may use them to improve its products, so the app warns users not to pick sensitive groups</li>
+        <li>"Instructions" inside chats are treated as data, never followed. Delete your account any time: it logs the app out of your Telegram and erases your data</li>
       </ul>
     </div>
   </div>
   <pre class="arch">Your chosen groups ──(Telethon: new messages only)──▶ chat log
                                                         │
                                                         ▼
-            Claude (structured output): filter · merge · rank · extract links
+            Gemini (JSON output): filter · merge · rank · extract links
                                                         │
                                                         ▼
-            Saved Messages (Telegram)  +  history in the local app</pre>
+            Saved Messages (Telegram)  +  history on the website</pre>
 </div></section>
 
 <section class="alt"><div class="wrap">
@@ -236,7 +243,7 @@
         <li><b>Your own account</b>: no bot to invite; works in any group you're in, including history</li>
         <li><b>Private delivery</b>: results go only to your own Saved Messages</li>
         <li><b>Personal criteria</b>: describe what matters in one sentence; AI filters, merges and ranks by it</li>
-        <li><b>Zero friction</b>: graphical interface, QR login, one-click install, runs at start-up</li>
+        <li><b>Zero friction</b>: nothing to install and no API keys. Open the website, scan a QR code, pick your groups</li>
       </ul>
     </div>
   </div>
@@ -244,8 +251,15 @@
 
 <footer><div class="wrap">
   <span>📡 TG Digest · open source</span>
-  <span><a href="demo.html">Live demo</a> · <a href="https://github.com/James18000/tg-digest">GitHub</a></span>
+  <span><a data-app hidden>Open the app</a><span data-app hidden> · </span><a href="demo.html">Live demo</a> · <a href="https://github.com/James18000/tg-digest">GitHub</a></span>
 </div></footer>
+
+<script>
+  // The address of the live app. Leave empty until it's deployed: the "Open the app" buttons stay hidden.
+  const APP_URL = "";
+  if (APP_URL) document.querySelectorAll("[data-app]").forEach(a => { a.href = APP_URL; a.hidden = false; });
+  else document.querySelectorAll('.btn.second[href="demo.html"]').forEach(a => a.classList.replace("second", "primary"));
+</script>
 
 </body>
 </html>

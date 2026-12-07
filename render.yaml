@@ -1,0 +1,28 @@
+# Render Blueprint: creates the TG Digest website on Render's free plan.
+# Render asks for the values marked "sync: false" when you create it (see README).
+services:
+  - type: web
+    name: tg-digest
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: SECRET_KEY          # encrypts stored Telegram logins; generated once, never change it
+        generateValue: true
+      - key: TG_API_ID           # from my.telegram.org -> API development tools
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: GEMINI_API_KEY      # from aistudio.google.com/apikey
+        sync: false
+      - key: DATABASE_URL        # a free Neon Postgres connection string
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: MAX_USERS
+        value: "100"

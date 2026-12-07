@@ -1,0 +1,22 @@
+# Free hosting puts the site to sleep when nobody visits. This job wakes it every 15 minutes
+# so the daily digests go out on time. Set the repository variable APP_URL to the site's address
+# (Settings -> Secrets and variables -> Actions -> Variables), e.g. https://tg-digest.onrender.com
+name: Wake up the server
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/cron
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "APP_URL is not set yet, nothing to wake."
+            exit 0
+          fi
+          curl -fsS --retry 5 --retry-delay 20 --retry-all-errors --max-time 90 "${APP_URL%/}/api/cron"

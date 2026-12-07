@@ -1,6 +1,10 @@
-anthropic>=2.17
-telethon>=1.40
-aiohttp>=3.9
+aiohttp>=3.9,<4
+telethon>=1.40,<2
+google-genai>=3.7,<4
+pydantic>=2.7,<3
 qrcode>=7.4
+cryptography>=42
+asyncpg>=0.29
+aiosqlite>=0.20
+tzdata
 python-dotenv>=1.0
-pydantic>=2
