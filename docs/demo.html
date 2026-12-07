@@ -160,7 +160,7 @@
           <ul>
             <li>You log in with your own Telegram account. <b>TG Digest (web)</b> then appears under Telegram → Settings → Devices, and you can end it there at any time.</li>
             <li>Your login is stored <b>encrypted</b>. A two-step verification password is passed straight to Telegram and never stored.</li>
-            <li>Only the groups you pick are read. Their new messages are sent to <b>Google Gemini</b> to be summarized. On Gemini's free tier Google may use this content to improve its products, so <b>don't pick groups with private or sensitive information</b>.</li>
+            <li>Only the groups you pick are read. <span class="aiNote">Their new messages are sent to an AI service to be summarized.</span> <b>Don't pick groups with private or sensitive information.</b></li>
             <li>Digests go only to your own Saved Messages. You can delete your account and all your data at any time.</li>
           </ul>
         </div>
@@ -185,7 +185,7 @@
       </div>
       <div class="card note" id="aiCard" hidden>
         <h2>The AI isn't connected yet</h2>
-        <p class="sub" style="margin:0">The site owner still needs to add a Gemini API key. You can pick your groups now; digests start once it's added.</p>
+        <p class="sub" style="margin:0">The site owner still needs to add an AI API key (ILMU or Gemini). You can pick your groups now; digests start once it's added.</p>
       </div>
       <div class="card" id="setupCard" hidden>
         <h2>👋 Welcome! One more step</h2>
@@ -203,7 +203,7 @@
         <div class="row" style="justify-content: space-between">
           <div>
             <h2>Run a digest now <span class="pill" id="runPill"></span></h2>
-            <p class="sub" style="margin:0">Reads new messages in your selected groups, lets Gemini summarize and sort everything, and sends it to your Saved Messages.</p>
+            <p class="sub" style="margin:0">Reads new messages in your selected groups, lets the AI summarize and sort everything, and sends it to your Saved Messages.</p>
           </div>
           <button class="btn big" id="runBtn">▶ Run now</button>
         </div>
@@ -299,7 +299,7 @@
         <h2>🔒 Privacy</h2>
         <ul>
           <li>Your Telegram login is stored encrypted and is only used to read the groups you picked and send digests to your Saved Messages.</li>
-          <li>New messages from your picked groups are sent to Google Gemini (<span id="aModel"></span>) to be summarized. On Gemini's free tier Google may use this content to improve its products.</li>
+          <li class="aiNote"></li>
           <li>We keep your last 30 digests so you can see them here. Nothing else from your chats is stored.</li>
         </ul>
       </div>
@@ -345,6 +345,7 @@ async function refresh() {
   try { S = await api("/api/status"); } catch { return; }
   U = S.user;
   $("loading").hidden = true;
+  document.querySelectorAll(".aiNote").forEach((e) => { if (S.site.ai_note) e.textContent = S.site.ai_note; });
   $("welcome").hidden = !!U; $("app").hidden = !U; $("nav").hidden = !U;
   if (!!U !== wasLoggedIn) {          // just logged in or out: reset the app's pages
     dialogsLoaded = prefsLoaded = false; histKey = ""; wasLoggedIn = !!U;
@@ -474,7 +475,6 @@ function renderAccount() {
   $("aAvatar").textContent = (U.name || "?")[0];
   $("aName").textContent = U.name || "";
   $("aSub").textContent = (U.username ? "@" + U.username + " · " : "") + (U.status === "active" ? "connected" : "Telegram login ended");
-  $("aModel").textContent = S.site.model;
 }
 $("logoutBtn").onclick = () => act(() => api("/api/logout", {}));
 $("deleteBtn").onclick = () => {

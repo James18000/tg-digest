@@ -1,5 +1,5 @@
 // Online demo: intercepts the interface's calls to the server and answers with sample data
-// instead of a real Telegram account and Gemini. The real app is linked from the banner.
+// instead of a real Telegram account and AI. The real app is linked from the banner.
 (function () {
   const pad = (n) => String(n).padStart(2, "0");
   const at = (dayOffset, h, m) => { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(h, m, 0, 0); return d; };
@@ -85,7 +85,7 @@
     }
     let found = 0;
     if (withNews.length) {
-      log(`Sending ${withNews.length} group(s) to Gemini...`);
+      log(`Sending ${withNews.length} group(s) to ILMU (ilmu-mini-v3.3)...`);
       await sleep(2200);
       for (const i of withNews) {
         const g = groups[i];
@@ -124,7 +124,7 @@
     const today = at(0, ...config.daily_time.split(":").map(Number));
     const next = new Date(lastSuccess) >= today ? new Date(today.getTime() + 864e5) : today;
     return {
-      ok: true, site: { telegram: true, ai: true, model: "gemini-3.8-flash" }, login: { stage: "idle" },
+      ok: true, site: { telegram: true, ai: true, model: "ilmu-mini-v3.3", ai_note: "New messages from the groups you pick are sent to ILMU by YTL AI Labs (ilmu-mini-v3.3) to be summarized. ILMU processes data in Malaysia and doesn't use it to train its models." }, login: { stage: "idle" },
       user: {
         name: "Demo User", username: "demo_user", status: "active", running, logs: logs.slice(-150),
         groups: config.groups.length, enabled: config.enabled, daily_time: config.daily_time, timezone: config.timezone,

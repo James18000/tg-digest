@@ -2,14 +2,18 @@
 TG Digest: public web app for many users.
 
 Anyone can open the site, log in with their own Telegram account and pick their groups. Every day at the
-time they choose, the useful information from those groups is summarized by Google Gemini and sent to
-their own Saved Messages.
+time they choose, everything in those groups is summarized by the AI (ILMU, with Google Gemini as a backup)
+and sent to their own Saved Messages.
 
 Settings come from environment variables (see README and .env.example):
   TG_API_ID, TG_API_HASH   Telegram app credentials from my.telegram.org (one pair for the whole site)
-  GEMINI_API_KEY           Google AI Studio key, shared by all users
+  ILMU_API_KEY             ILMU (YTL AI Labs) key from console.ilmu.ai, shared by all users. Used first when set.
+  ILMU_MODEL               optional, default ilmu-mini-v3.3
+  ILMU_FALLBACK_MODELS     optional, comma-separated ILMU backups, default ilmu-glm-5.3-flash
+  GEMINI_API_KEY           Google AI Studio key, shared by all users. Used when ILMU isn't set or fails.
   GEMINI_MODEL             optional, default gemini-3.8-flash
   GEMINI_FALLBACK_MODELS   optional, comma-separated backups when the main model is busy
+  (At least one of ILMU_API_KEY and GEMINI_API_KEY is needed.)
   DATABASE_URL             Postgres, e.g. a free Neon database. Without it a local SQLite file is used.
   SECRET_KEY               encrypts stored Telegram sessions. Required with DATABASE_URL. Never change it.
   MAX_USERS                optional sign-up limit, default 100
@@ -63,6 +67,18 @@ load_dotenv(BASE / ".env")
 
 API_ID = os.getenv("TG_API_ID", "").strip()
 API_HASH = os.getenv("TG_API_HASH", "").strip()
+
+
+def model_list(main_var: str, main_default: str, backups_var: str, backups_default: str) -> list[str]:
+    """The main model followed by its backups (used in order when a model is busy or out of quota)."""
+    main = os.getenv(main_var, "").strip() or main_default
+    backups = [m.strip() for m in (os.getenv(backups_var) or backups_default).split(",")]
+    return [main] + [m for m in dict.fromkeys(backups) if m and m != main]
+
+
+ILMU_KEY = os.getenv("ILMU_API_KEY", "").strip()
+ILMU_BASE_URL = os.getenv("ILMU_BASE_URL", "").strip()
+ILMU_MODELS = model_list("ILMU_MODEL", "ilmu-mini-v3.3", "ILMU_FALLBACK_MODELS", "ilmu-glm-5.3-flash")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
 # Used in order when the main model is busy or out of free quota.
@@ -73,7 +89,7 @@ PORT = int(os.getenv("PORT", "8080"))
 
 SESSION_COOKIE, LOGIN_COOKIE = "tgd_session", "tgd_login"
 RETRY_MINUTES = 30            # a failed daily run is retried this often (until the day ends)
-MANUAL_COOLDOWN = 10 * 60     # seconds between "Run now" clicks, to protect the shared Gemini quota
+MANUAL_COOLDOWN = 10 * 60     # seconds between "Run now" clicks, to protect the shared AI quota
 LOGIN_TTL = 10 * 60           # an unfinished login is dropped after this many seconds
 MAX_PENDING_LOGINS = 40
 MAX_PENDING_PER_IP = 3
@@ -191,10 +207,13 @@ class App:
     def __init__(self) -> None:
         self.store = Store()
         self.crypto: Crypto | None = None
-        self.ai = None
+        self.ai = None      # Google Gemini client
+        self.ilmu = None    # ILMU client
         if GEMINI_KEY:
             from google import genai
             self.ai = genai.Client(api_key=GEMINI_KEY)
+        if ILMU_KEY:
+            self.ilmu = digest.IlmuClient(ILMU_KEY, ILMU_BASE_URL)
         self.pending: dict[str, Pending] = {}
         self.locks: dict[int, asyncio.Lock] = {}       # guards read-modify-write of a user's data
         self.tg_locks: dict[int, asyncio.Lock] = {}    # one Telegram connection per user at a time
@@ -204,6 +223,23 @@ class App:
         self.run_slots = asyncio.Semaphore(2)
         self.cycle_lock = asyncio.Lock()
         self.tasks: list[asyncio.Task] = []
+
+    def engines(self) -> list[tuple]:
+        """(client, model) pairs in the order they're tried: ILMU first, then Gemini as a backup."""
+        out = [(self.ilmu, m) for m in ILMU_MODELS] if self.ilmu else []
+        return out + ([(self.ai, m) for m in [GEMINI_MODEL, *GEMINI_FALLBACKS]] if self.ai else [])
+
+    def ai_note(self) -> str:
+        """What the privacy notes on the website say about where messages go."""
+        gemini = "On Gemini's free tier Google may use this content to improve its products."
+        if self.ilmu:
+            note = (f"New messages from the groups you pick are sent to ILMU by YTL AI Labs ({ILMU_MODELS[0]}) to be "
+                    "summarized. ILMU processes data in Malaysia and doesn't use it to train its models.")
+            return note + (f" If ILMU is unavailable, Google Gemini is used instead. {gemini}" if self.ai else "")
+        if self.ai:
+            return (f"New messages from the groups you pick are sent to Google Gemini ({GEMINI_MODEL}) "
+                    f"to be summarized. {gemini}")
+        return "New messages from the groups you pick are sent to an AI service to be summarized."
 
     @property
     def telegram_ready(self) -> bool:
@@ -353,7 +389,7 @@ class App:
                 ok, message = False, ""
                 try:
                     async with self.telegram(user) as client:
-                        n = await digest.run_for_user(client, self.ai, [GEMINI_MODEL, *GEMINI_FALLBACKS], user, log)
+                        n = await digest.run_for_user(client, self.engines(), user, log)
                     ok, message = True, f"{n} topic(s) sent to your Saved Messages"
                     log(f"===== Done: {message} =====")
                 except NotLoggedIn:
@@ -601,7 +637,9 @@ async def status(request):
     finished = p if (p and p.stage == "done") else None
     if finished:
         user, p = await A.store.get_user(finished.user_id), None
-    resp = ok(site={"telegram": A.telegram_ready, "ai": A.ai is not None, "model": GEMINI_MODEL},
+    engines = A.engines()
+    resp = ok(site={"telegram": A.telegram_ready, "ai": bool(engines), "model": engines[0][1] if engines else None,
+                    "ai_note": A.ai_note()},
               user=A.user_view(user) if user else None,
               login=p.view() if p else {"stage": "idle", "svg": None, "error": None})
     if finished:
@@ -824,8 +862,8 @@ async def run_now(request, user):
         return err("Your Telegram login has ended. Log in again first.")
     if not user["config"]["groups"]:
         return err("Pick the groups to monitor under Groups first")
-    if A.ai is None:
-        return err("The site has no Gemini API key yet (site owner: set GEMINI_API_KEY)")
+    if not A.engines():
+        return err("The site has no AI API key yet (site owner: set ILMU_API_KEY or GEMINI_API_KEY)")
     if uid in A.running:
         return err("A digest is already running, please wait")
     wait = int((user.get("last_manual") or 0) + MANUAL_COOLDOWN - time.time())
@@ -850,7 +888,7 @@ async def on_startup(app) -> None:
     await A.load_schedule()
     A.tasks += [asyncio.create_task(A.scheduler()), asyncio.create_task(A.janitor())]
     print(f"[start] TG Digest on port {PORT} | database: {A.store.kind} | Telegram app: "
-          f"{'ok' if A.telegram_ready else 'MISSING'} | Gemini: {GEMINI_MODEL if A.ai else 'MISSING key'}",
+          f"{'ok' if A.telegram_ready else 'MISSING'} | AI: {' > '.join(m for _, m in A.engines()) or 'MISSING key'}",
           flush=True)
 
 

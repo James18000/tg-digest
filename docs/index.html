@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TG Digest — AI picks out what matters in your Telegram groups</title>
-<meta name="description" content="TG Digest reads the Telegram groups you choose, uses Google Gemini to summarize everything and sort it into what matters and chit-chat, and sends you a daily digest in your Saved Messages.">
+<meta name="description" content="TG Digest reads the Telegram groups you choose, uses AI (ILMU by YTL AI Labs) to summarize everything and sort it into what matters and chit-chat, and sends you a daily digest in your Saved Messages.">
 <style>
   :root { --text: #1d2433; --muted: #5f6778; --line: #e5e8ef; --accent: #3b6cf6; --accent2: #7a5cf6; --soft: #f4f6fa; }
   * { box-sizing: border-box; }
@@ -96,7 +96,7 @@
 
 <header class="hero"><div class="wrap">
   <div>
-    <span class="tag">🤖 Powered by Google Gemini · Free · Nothing to install · Open source</span>
+    <span class="tag">🤖 Powered by ILMU (YTL AI Labs) · Free · Nothing to install · Open source</span>
     <h1>Too many group messages?<br><span>Let AI sum it all up for you.</span></h1>
     <p class="lead">TG Digest reads the Telegram groups you choose, uses AI to summarize everything and sort it into what matters (announcements, deadlines, exams, opportunities) and chit-chat, and sends a daily digest to your own Saved Messages.</p>
     <div class="cta">
@@ -156,7 +156,7 @@
   <div class="flow">
     <div class="step"><span class="n">1</span><b>Read new messages</b><p>Uses your own account to read new messages in the groups you chose, including history. No bot needs to join the group.</p></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="n">2</span><b>AI summarizes and sorts</b><p>Google Gemini groups the messages into topics, summarizes each one with its dates, places and links, and sorts them into important &amp; useful or chit-chat.</p></div>
+    <div class="step"><span class="n">2</span><b>AI summarizes and sorts</b><p>ILMU, the Malaysian AI by YTL AI Labs, groups the messages into topics, summarizes each one with its dates, places and links, and sorts them into important &amp; useful or chit-chat.</p></div>
     <div class="arrow">→</div>
     <div class="step"><span class="n">3</span><b>Delivered to Saved Messages</b><p>The digest goes privately to your own Saved Messages, on your phone and computer, with a link to every source.</p></div>
   </div>
@@ -201,7 +201,7 @@
       <h3>🧩 Tech stack</h3>
       <ul>
         <li><b>Telethon</b>: connects to Telegram as you (MTProto) to read group history and post to Saved Messages</li>
-        <li><b>Google Gemini</b> (gemini-3.8-flash): JSON output with category, importance, summary and source message IDs. All of a user's groups go in one request, so the free quota stretches further</li>
+        <li><b>ILMU</b> (ilmu-mini-v3.3, by YTL AI Labs): JSON output with kind, category, importance, summary and source message IDs. All of a user's groups go in one request. <b>Google Gemini</b> takes over automatically if ILMU is unavailable</li>
         <li><b>aiohttp</b>: the website, login flows and a per-user daily scheduler in each user's own time zone</li>
         <li><b>Postgres (Neon)</b> for storage, <b>Render</b> for hosting, and a <b>GitHub Actions</b> job that wakes the server every 15 minutes</li>
         <li><b>QR login</b>: Telegram's official QR login flow, with two-step verification support</li>
@@ -212,7 +212,7 @@
       <ul>
         <li>Telegram logins are stored encrypted; two-step verification passwords go straight to Telegram and are never stored</li>
         <li>Only the groups you pick are read, and digests go only to your own Saved Messages</li>
-        <li>New messages from those groups are sent to Google Gemini for summarizing. On Gemini's free tier Google may use them to improve its products, so the app warns users not to pick sensitive groups</li>
+        <li>New messages from those groups are sent to ILMU for summarizing; ILMU processes data in Malaysia and doesn't train on it. If the Gemini backup is used, Google may use the content to improve its products on the free tier, so the app warns users not to pick sensitive groups</li>
         <li>"Instructions" inside chats are treated as data, never followed. Delete your account any time: it logs the app out of your Telegram and erases your data</li>
       </ul>
     </div>
@@ -220,7 +220,7 @@
   <pre class="arch">Your chosen groups ──(Telethon: new messages only)──▶ chat log
                                                         │
                                                         ▼
-            Gemini (JSON output): summarize · sort · rank · extract links
+      ILMU / Gemini (JSON output): summarize · sort · rank · extract links
                                                         │
                                                         ▼
             Saved Messages (Telegram)  +  history on the website</pre>

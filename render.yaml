@@ -5,7 +5,7 @@ services:
     name: tg-digest-app
     runtime: python
     plan: free
-    region: oregon   # US: Gemini rejects requests from some server IPs elsewhere (e.g. Render Singapore)
+    region: oregon   # US: Gemini (the backup AI) rejects requests from some server IPs elsewhere (e.g. Render Singapore)
     buildCommand: pip install -r requirements.txt
     startCommand: python server.py
     healthCheckPath: /healthz
@@ -18,10 +18,14 @@ services:
         sync: false
       - key: TG_API_HASH
         sync: false
-      - key: GEMINI_API_KEY      # from aistudio.google.com/apikey
+      - key: ILMU_API_KEY        # from console.ilmu.ai -> Keys (the main AI)
+        sync: false
+      - key: GEMINI_API_KEY      # from aistudio.google.com/apikey (the backup AI)
         sync: false
       - key: DATABASE_URL        # a free Neon Postgres connection string
         sync: false
+      - key: ILMU_MODEL
+        value: ilmu-mini-v3.3
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: MAX_USERS
