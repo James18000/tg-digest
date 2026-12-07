@@ -9,10 +9,10 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = "https://tg-digest-app.onrender.com"
 
 BANNER = (
-    '<div style="background:#1C2340;color:#fff;text-align:center;'
+    '<div style="background:#000;color:#fff;text-align:center;'
     'padding:9px 16px;font-size:14px">Online demo with sample data: every button works, try Run now. '
-    '<a href="./" style="color:#FFE45E;font-weight:600">Back to overview</a> · '
-    f'<a href="{APP}" style="color:#FFE45E;font-weight:600">Open the real app →</a></div>\n'
+    '<a href="./" style="color:#A9CCFF;font-weight:600">Back to overview</a> · '
+    f'<a href="{APP}" style="color:#A9CCFF;font-weight:600">Open the real app →</a></div>\n'
 )
 
 src = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
