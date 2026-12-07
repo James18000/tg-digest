@@ -85,6 +85,26 @@
   .langpick { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--muted); }
   .langpick select { width: auto; padding: 6px 10px; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .person { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .pav { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700;
+         display: grid; place-items: center; flex: none; font-size: 13px; }
+  .pmeta { font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .hit { padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+  .hit .why { font-size: 12px; color: var(--accent); margin-left: 4px; }
+  .hit a, .person a, .ev a { font-size: 13px; margin-left: 6px; }
+  .ev { padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+  .ev .when { color: var(--accent); font-weight: 600; margin-right: 6px; }
+  .mchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .mchip { font-size: 12.5px; border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; text-decoration: none; color: inherit; }
+  .quote { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: #f7f8fb; font-size: 14px; border-radius: 0 8px 8px 0; }
+  .digest.mention { border-color: var(--accent); }
+  .digest .tag { font-size: 11.5px; background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 1px 7px; margin-left: 6px; }
+  .vote { margin-top: 10px; display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .vote button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 2px 10px; cursor: pointer; font: inherit; }
+  .vote button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .answer { margin-top: 12px; padding: 12px 14px; background: #f7f8fb; border-radius: 10px; white-space: pre-wrap; font-size: 14.5px; }
+  .answer a { font-size: 13px; margin-right: 8px; }
+  .toggles label { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14.5px; }
   .groups { max-height: 480px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
   .g { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
   .g:first-child { border-top: 0; } .g:hover { background: #f8f9fc; }
@@ -208,13 +228,38 @@
             <h2>Run a digest now <span class="pill" id="runPill"></span></h2>
             <p class="sub" style="margin:0">Reads new messages in your selected groups, lets the AI summarize and sort everything, and sends it to your Saved Messages.</p>
           </div>
-          <button class="btn big" id="runBtn">▶ Run now</button>
+          <div class="row" style="gap:8px">
+            <select id="runDays" style="width:auto" title="How far back to read">
+              <option value="0">New messages</option><option value="1">Last 1 day</option>
+              <option value="3">Last 3 days</option><option value="7">Last 7 days</option>
+            </select>
+            <button class="btn big" id="runBtn">▶ Run now</button>
+          </div>
         </div>
         <label class="langpick">🌐 Digest language <select id="hLang" aria-label="Digest language"></select></label>
+        <div class="hint">Been away? Pick "Last 3 days" or "Last 7 days" to catch up on everything you missed.</div>
         <div class="msg" id="runMsg"></div>
         <details style="margin-top:14px" id="logBox"><summary style="cursor:pointer;color:var(--muted)">Activity log</summary>
           <div class="log" id="log" style="margin-top:10px"></div>
         </details>
+      </div>
+
+      <div class="card" id="upCard" hidden>
+        <h2>📅 Coming up</h2>
+        <p class="sub">Dates found in your groups. You'll get a reminder in Saved Messages the day before.</p>
+        <div id="upList"></div>
+      </div>
+
+      <div class="card">
+        <h2>💡 Ask my groups</h2>
+        <p class="sub">Ask a question and the AI answers from the recent messages in your groups, with links to where it was said. Messages are read just for this answer and not stored.</p>
+        <div class="row">
+          <input type="text" id="askQ" maxlength="300" placeholder="e.g. When is the Assignment 3 deadline?" style="flex:1; min-width:220px">
+          <select id="askDays" style="width:auto"><option value="1">Last 1 day</option><option value="3" selected>Last 3 days</option><option value="7">Last 7 days</option></select>
+          <button class="btn" id="askBtn">Ask</button>
+        </div>
+        <div class="msg" id="askMsg"></div>
+        <div id="askOut"></div>
       </div>
 
       <div class="card">
@@ -274,6 +319,27 @@
             <label class="f">On a group's first digest, look back this many hours</label>
             <input type="number" id="pLookback" min="1" max="72" style="width: 150px">
           </div>
+        </div>
+
+        <div class="two">
+          <div>
+            <label class="f">⭐ People to follow</label>
+            <input type="text" id="pPeople" placeholder="e.g. TA Lim, Dr Tan">
+            <div class="hint">Their messages are always listed in your digest. Separate names with commas.</div>
+          </div>
+          <div>
+            <label class="f">🔎 Keywords to follow</label>
+            <input type="text" id="pKeywords" placeholder="e.g. exam, internship, free food">
+            <div class="hint">Messages containing these words are always listed. Separate them with commas.</div>
+          </div>
+        </div>
+
+        <label class="f">Extras</label>
+        <div class="toggles">
+          <label><span class="switch"><input type="checkbox" id="pMedia"><span></span></span> Send me the photos, videos and files people shared</label>
+          <label><span class="switch"><input type="checkbox" id="pImages"><span></span></span> Let the AI look at a few photos (posters, screenshots) to pick up dates and details</label>
+          <label><span class="switch"><input type="checkbox" id="pVoice"><span></span></span> Include what was said in voice messages (uses Telegram's transcription; free with Premium)</label>
+          <label><span class="switch"><input type="checkbox" id="pWeekly"><span></span></span> Send a weekly recap every Monday (most active people, quote of the week, hot topics)</label>
         </div>
 
         <div style="margin-top: 20px"><button class="btn" id="pSave">Save preferences</button></div>
@@ -389,6 +455,7 @@ function renderHome() {
   btn.disabled = U.running || loggedOut || !U.groups || !S.site.ai || U.run_wait > 0;
   btn.textContent = U.running ? "⏳ Running…" : U.run_wait > 0 ? `⏱ Available in ${Math.ceil(U.run_wait / 60)} min` : "▶ Run now";
 
+  renderUpcoming(U.upcoming || []);
   const log = $("log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
   log.textContent = U.logs.join("\n") || "No activity since the server last restarted";
   if (atBottom) log.scrollTop = log.scrollHeight;
@@ -411,23 +478,85 @@ $("hLang").onchange = async () => {
   } catch (e) { show("runMsg", e.message, false); }
 };
 $("runBtn").onclick = async () => {
-  try { await api("/api/run", {}); runWatch = true; show("runMsg", "Started. Results will appear below and in your Saved Messages."); $("logBox").open = true; refresh(); }
+  try { await api("/api/run", { days: Number($("runDays").value) }); runWatch = true; show("runMsg", "Started. Results will appear below and in your Saved Messages."); $("logBox").open = true; refresh(); }
   catch (e) { show("runMsg", e.message, false); }
 };
 
 // ---------- history ----------
+const L0 = { serious: "Important & useful", casual: "Chit-chat", people: "Who said what", media: "Photos & media",
+  mentions: "Someone's looking for you", watch: "People & words you follow", events: "Dates for your calendar",
+  add_cal: "add to calendar", messages: "{n} messages", source: "source", weekly: "Your week in groups",
+  most_active: "Most active", most_media: "Most photos & videos", quote: "Quote of the week", hot: "Hot topics" };
+const MEDIA_ICON = { photo: "📷", video: "🎬", file: "📎", voice: "🎤", poll: "📊" };
+const tme = (l) => l && l.startsWith("https://t.me/");
+const src = (l, L) => tme(l) ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(L.source)} ↗</a>` : "";
+const counts = (m) => Object.entries(m || {}).filter(([k]) => MEDIA_ICON[k]).map(([k, n]) => MEDIA_ICON[k] + n).join(" ");
+function when(e) {
+  const d = new Date(e.start), today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5);
+  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return e.all_day ? day : `${day} ${d.toTimeString().slice(0, 5)}`;
+}
+function events(list, L) {
+  return list.map(e => `<div class="ev"><span class="when">${esc(when(e))}</span><b>${esc(e.title)}</b>${e.place ? " · " + esc(e.place) : ""}
+    ${e.gcal ? `<a href="${esc(e.gcal)}" target="_blank" rel="noopener">＋ ${esc(L.add_cal || "add to calendar")}</a>` : ""}${src(e.link, L)}</div>`).join("");
+}
+function renderUpcoming(list) {
+  const key = JSON.stringify(list.map(e => e.title + e.start));
+  if (key === upKey) return; upKey = key;
+  $("upCard").hidden = !list.length;
+  $("upList").innerHTML = events(list.map(e => ({ ...e, title: `${e.title} (${e.group})` })), L0);
+}
+let upKey = "";
 async function loadHistory() {
   let h; try { h = (await api("/api/history")).history; } catch { return; }
   const key = h.length + "|" + (h[0] ? h[0].time : "");
   if (key === histKey) return; histKey = key;
   if (!h.length) { $("history").innerHTML = `<div class="empty">Nothing yet. Pick your groups, then click "Run now".</div>`; return; }
-  $("history").innerHTML = h.map(d => `<div class="digest">
-    <div class="top"><b>📌 ${esc(d.group)}</b><span>${fmt(d.time)} · ${d.n_msgs} messages</span></div>
-    <div class="ov">${esc(d.overview)}</div>
-    ${section("📋 Important & useful", sorted(d.items.filter(i => (i.kind || "serious") !== "casual")))}
-    ${chatLine(d.items.filter(i => i.kind === "casual"))}
-  </div>`).join("");
+  $("history").innerHTML = h.map(d => d.type === "weekly" ? weekly(d) : digestCard(d)).join("");
 }
+function digestCard(d) {
+  const L = { ...L0, ...(d.labels || {}) }, items = d.items || [];
+  const msgs = (n) => (L.messages || "{n} messages").replace("{n}", n);
+  const hits = (title, rows) => rows && rows.length ? `<div class="sec">${title}</div>` + rows.map(x => `<div class="hit"><b>${esc(x.sender)}</b>${x.reason ? `<span class="why">${esc(x.reason)}</span>` : ""}: ${esc(x.text)}${src(x.link, L)}</div>`).join("") : "";
+  const people = (d.people || []).length ? `<div class="sec">👥 ${esc(L.people)}</div>` + d.people.map(p => `<div class="person"><span class="pav">${esc((p.name || "?").trim().charAt(0).toUpperCase())}</span>
+    <div><b>${esc(p.name)}</b><span class="pmeta">${p.n_msgs ? esc(msgs(p.n_msgs)) : ""} ${counts(p.media)}</span>
+    <div class="su">${boldMarks(p.summary)}${(p.links || []).slice(0, 2).map(l => src(l, L)).join("")}</div></div></div>`).join("") : "";
+  const media = (d.media || []).length ? `<div class="sec">🖼 ${esc(L.media)}</div><div class="mchips">` + d.media.map(m => tme(m.link)
+    ? `<a class="mchip" href="${esc(m.link)}" target="_blank" rel="noopener">${MEDIA_ICON[m.kind] || "📎"} ${esc(m.sender)}</a>`
+    : `<span class="mchip">${MEDIA_ICON[m.kind] || "📎"} ${esc(m.sender)}</span>`).join("") + "</div>" : "";
+  const q = d.quote ? `<div class="quote">“${esc(d.quote.text)}” — ${esc(d.quote.name)}</div>` : "";
+  return `<div class="digest ${(d.mentions || []).length ? "mention" : ""}">
+    <div class="top"><b>📌 ${esc(d.group)}${d.catchup_days ? `<span class="tag">${d.catchup_days}d catch-up</span>` : ""}</b><span>${fmt(d.time)} · ${esc(msgs(d.n_msgs))}</span></div>
+    <div class="ov">${boldMarks(d.overview)}</div>
+    ${hits("🔔 " + esc(L.mentions), d.mentions)}
+    ${hits("⭐ " + esc(L.watch), d.watch)}
+    ${section("📋 " + esc(L.serious), sorted(items.filter(i => (i.kind || "serious") !== "casual")), L)}
+    ${(d.events || []).length ? `<div class="sec">📅 ${esc(L.events)}</div>` + events(d.events, L) : ""}
+    ${chatLine(items.filter(i => i.kind === "casual"), L)}
+    ${people}${media}${q}${vote(d)}
+  </div>`;
+}
+function weekly(d) {
+  const L = { ...L0, ...(d.labels || {}) };
+  return `<div class="digest"><div class="top"><b>🗓 ${esc(L.weekly)}</b><span>${esc(d.range)}</span></div>
+    ${(d.groups || []).map(g => `<div class="hit"><b>📌 ${esc(g.group)}</b> · ${esc((L.messages || "{n}").replace("{n}", g.n))}<br>
+      🏆 ${esc(L.most_active)}: ${g.top.map(([n, c]) => `${esc(n)} (${c})`).join(", ")}
+      ${g.media.length ? `<br>📷 ${esc(L.most_media)}: ${g.media.map(([n, c]) => `${esc(n)} (${c})`).join(", ")}` : ""}</div>`).join("")}
+    ${(d.quotes || []).length ? `<div class="sec">💬 ${esc(L.quote)}</div>` + d.quotes.map(q => `<div class="quote">“${esc(q.text)}” — ${esc(q.name)}${src(q.link, L)}</div>`).join("") : ""}
+    ${(d.hot || []).length ? `<div class="sec">🔥 ${esc(L.hot)}</div>` + d.hot.map(x => `<div class="hit">${esc(x.title)} <span class="pmeta">${esc(x.group)}</span></div>`).join("") : ""}
+    ${vote(d)}</div>`;
+}
+const vote = (d) => d.id ? `<div class="vote" data-id="${esc(d.id)}">Was this useful?
+  <button data-v="up" class="${d.vote === "up" ? "on" : ""}">👍</button><button data-v="down" class="${d.vote === "down" ? "on" : ""}">👎</button></div>` : "";
+$("history").addEventListener("click", async (e) => {
+  const b = e.target.closest(".vote button"); if (!b) return;
+  const box = b.parentElement, v = b.classList.contains("on") ? "" : b.dataset.v;
+  try {
+    await api("/api/feedback", { id: box.dataset.id, vote: v });
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  } catch (err) { alert(err.message); }
+});
 const sorted = (items) => ["high", "medium", "low"].flatMap(lv => items.filter(i => i.importance === lv))
   .concat(items.filter(i => !["high", "medium", "low"].includes(i.importance)));
 // The AI marks key facts with **double asterisks**: show them in bold (after escaping).
@@ -436,19 +565,30 @@ function boldMarks(s) {
   if (parts.length % 2 === 0) return parts.join("");
   return parts.map((p, i) => i % 2 && p.trim() ? `<b>${p}</b>` : p).join("");
 }
-function section(title, items) {
+function section(title, items, L) {
   if (!items.length) return "";
   return `<div class="sec">${title}</div>` + items.map(i => {
-    const link = (i.links || []).find(l => l.startsWith("https://t.me/"));
+    const link = (i.links || []).find(tme);
     const ti = link ? `<a class="ti" href="${esc(link)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : `<span class="ti">${esc(i.title)}</span>`;
     return `<div class="item"><span class="lv ${esc(i.importance)}"></span>
       <div>${ti}${i.summary ? ` <span class="su">— ${boldMarks(i.summary)}</span>` : ""}</div></div>`;
   }).join("");
 }
-function chatLine(items) {
+function chatLine(items, L) {
   if (!items.length) return "";
-  return `<div class="chat">💬 <b>Chit-chat:</b> ${items.map(i => esc(i.title)).join(" · ")}</div>`;
+  return `<div class="chat">💬 <b>${esc(L.casual)}:</b> ${items.map(i => esc(i.title)).join(" · ")}</div>`;
 }
+
+// ---------- ask my groups ----------
+$("askBtn").onclick = async () => {
+  const b = $("askBtn"); b.disabled = true; $("askOut").innerHTML = `<div class="answer">Reading your groups and thinking…</div>`;
+  try {
+    const r = await api("/api/ask", { question: $("askQ").value, days: Number($("askDays").value) });
+    $("askOut").innerHTML = `<div class="answer">${r.empty ? "No messages in your groups in that time." : esc(r.answer)}${(r.sources || []).length ? "<div style='margin-top:8px'>" + r.sources.map(x => tme(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.group)} ↗</a>` : `<span class="pmeta">${esc(x.group)}</span>`).join("") + "</div>" : ""}</div>`;
+  } catch (e) { $("askOut").innerHTML = ""; show("askMsg", e.message, false); }
+  b.disabled = false;
+};
+$("askQ").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askBtn").click(); });
 
 // ---------- log in ----------
 let loginKey = "";
@@ -555,6 +695,9 @@ async function loadPrefs() {
   const r = await api("/api/config"), c = r.config;
   $("pInterests").value = c.interests; $("pTime").value = c.daily_time; $("pEnabled").checked = c.enabled;
   $("pLookback").value = c.lookback_hours;
+  $("pPeople").value = (c.watch_people || []).join(", "); $("pKeywords").value = (c.watch_keywords || []).join(", ");
+  $("pMedia").checked = c.forward_media !== false; $("pImages").checked = c.read_images !== false;
+  $("pVoice").checked = c.transcribe_voice !== false; $("pWeekly").checked = c.weekly_recap !== false;
   $("pLang").innerHTML = r.languages.map(l => `<option ${l === c.summary_language ? "selected" : ""}>${esc(l)}</option>`).join("");
   $("pTz").innerHTML = zones(c.timezone).map(z => `<option ${z === c.timezone ? "selected" : ""}>${esc(z)}</option>`).join("");
   $("pTzHint").textContent = c.timezone === DEVICE_TZ ? "Matches this device." : `This device is on ${DEVICE_TZ}.`;
@@ -564,7 +707,9 @@ const enabledText = () => $("pEnabledText").textContent = $("pEnabled").checked 
 $("pEnabled").onchange = enabledText;
 $("pSave").onclick = () => act(async () => {
   await api("/api/config", { interests: $("pInterests").value, daily_time: $("pTime").value, enabled: $("pEnabled").checked,
-    lookback_hours: Number($("pLookback").value) || 24, summary_language: $("pLang").value, timezone: $("pTz").value });
+    lookback_hours: Number($("pLookback").value) || 24, summary_language: $("pLang").value, timezone: $("pTz").value,
+    watch_people: $("pPeople").value, watch_keywords: $("pKeywords").value, forward_media: $("pMedia").checked,
+    read_images: $("pImages").checked, transcribe_voice: $("pVoice").checked, weekly_recap: $("pWeekly").checked });
   show("pMsg", "Saved ✓"); prefsLoaded = false; loadPrefs();
 }, "pMsg");
 

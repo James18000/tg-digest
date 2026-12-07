@@ -25,7 +25,7 @@ services:
       - key: DATABASE_URL        # a free Neon Postgres connection string
         sync: false
       - key: ILMU_MODEL
-        value: ilmu-mini-v3.3
+        value: ilmu-glm-5.3
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: MAX_USERS

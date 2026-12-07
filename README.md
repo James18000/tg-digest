@@ -21,6 +21,16 @@ Nothing to install, no API keys for users.
 - **Daily digest in your time zone**: runs on the server at the time you choose, so your phone and computer can be off
 - **Ranked by importance**: 🔴 matters to you / 🟡 worth knowing / ⚪ minor; messages about the same thing are merged
 - **Any language in, your language out**: pick the digest language on the home page: English, Chinese (Simplified or Traditional), Malay, Tamil, Indonesian, Thai, Vietnamese, Korean, Japanese, Spanish or French
+- **Who said what**: a one-line recap of each active person, with how many messages, photos and videos they sent
+- **Photos, videos & files passed on**: forwarded to your Saved Messages under the digest (as links when a group blocks forwarding)
+- **🔔 Someone's looking for you**: messages that @mention you or reply to you are listed first
+- **⭐ Follow people and keywords**: messages from the people you name, or with words like "exam" or "free food", are always listed
+- **📅 Dates for your calendar**: deadlines and events become one-tap Google Calendar links and an .ics file, and you get a ⏰ reminder the day before
+- **Reads posters and voice messages**: the AI looks at a few photos per run (dates on a poster, a screenshot) and uses Telegram's voice transcripts
+- **🗓 Weekly recap** every Monday: most active people, quote of the week, hot topics
+- **Catch up after a break**: "Run now" can read the last 1, 3 or 7 days
+- **💡 Ask my groups**: ask "when is the exam?" and get an answer with links to where it was said (messages are read live, not stored)
+- **👍 / 👎 on every digest**, and a public `/stats` page with anonymous usage totals
 - **Only new messages**: each group remembers where it stopped, so nothing is repeated; no digest when a group has nothing new
 - **History** of your last 30 digests on the website, and **Delete my account** to erase everything
 
@@ -28,15 +38,17 @@ Nothing to install, no API keys for users.
 
 ```
 Your chosen groups ──(Telethon: reads new messages as you)──▶ chat log
-      ──▶ ILMU (ilmu-mini-v3.3) or Google Gemini (one request per user, JSON output): summarize · sort · rank · extract links
+      ──▶ ILMU (ilmu-glm-5.3, + a few photos) or Google Gemini (one request per user, JSON output):
+         summarize · sort · recap people · find dates · pick the quote of the day
       ──▶ sent to your Saved Messages + saved to your history on the website
 ```
 
 - It logs in as **you** (not as a bot), so it works in any group you're in and can post to your Saved Messages.
   It shows up as **TG Digest (web)** under Telegram → Settings → Devices, where you can end it at any time.
 - All of a user's groups go to the AI in **one** request, which saves tokens and stays within rate limits.
-- **ILMU** (`ilmu-mini-v3.3`, Malaysian, made for high-volume summarizing and classifying) is tried first. If it's
-  unavailable or out of credit, the next ILMU model and then **Google Gemini** are used automatically.
+- **ILMU** (`ilmu-glm-5.3`, Malaysian, reads text and images) is tried first. If it's unavailable or out of credit,
+  `ilmu-glm-5.3-flash`, `ilmu-mini-v3.3` and then **Google Gemini** are used automatically.
+- Mentions, followed people/keywords and media counts are found locally from Telegram's data, not by the AI.
 - A scheduled GitHub Action wakes the server every 15 minutes, because free hosting sleeps when nobody visits.
 
 ## Privacy & security
@@ -57,7 +69,7 @@ You need four free accounts. It takes about 20 minutes.
    → API development tools → create an app (any name; platform: Web) → note **api_id** and **api_hash**.
 2. **AI key** (one or both):
    - **ILMU** (main): sign in to the [ILMU console](https://console.ilmu.ai) → **Keys** → Create New Key (shown only once).
-     API usage is billed to the account's pay-as-you-go balance; `ilmu-mini-v3.3` costs about RM 0.20 per million input tokens.
+     API usage is billed to the account's pay-as-you-go balance; see the console for per-model prices (`ilmu-mini-v3.3` is the cheapest, about RM 0.20 per million input tokens).
    - **Gemini** (backup): open [Google AI Studio](https://aistudio.google.com/apikey) → Create API key.
      The free tier needs no card. Its limits are per project and shown in AI Studio.
 3. **Database**: create a free [Neon](https://neon.com) project (any region; Singapore is fine)
@@ -94,9 +106,9 @@ Open http://localhost:8080. Without `DATABASE_URL` it uses a local SQLite file (
 
 | File | Purpose |
 |---|---|
-| `server.py` | The website: login flows, per-user settings, scheduler, `/api/cron` wake-up endpoint |
-| `digest.py` | Core logic: read new messages, one AI request per user (with retries and backups), send the digest |
-| `ilmu.py` | Small client for ILMU's OpenAI-compatible API (streamed JSON replies) |
+| `server.py` | The website: login flows, per-user settings, scheduler, "Ask my groups", 👍/👎, `/stats`, `/api/cron` wake-up endpoint |
+| `digest.py` | Core logic: read new messages, one AI request per user (with retries and backups), send the digest, media, calendar file, reminders and weekly recap |
+| `ilmu.py` | Small client for ILMU's OpenAI-compatible API (streamed JSON replies, text + images) |
 | `store.py` | Storage (Postgres or SQLite) and encryption of Telegram logins |
 | `web/index.html` | The interface |
 | `render.yaml` | Render Blueprint (free web service) |

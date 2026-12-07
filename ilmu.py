@@ -7,6 +7,7 @@ The reply is streamed, because ILMU ends non-streaming requests after about 110 
 
 from __future__ import annotations
 
+import base64
 import json
 
 import aiohttp
@@ -48,12 +49,18 @@ class IlmuClient:
         self.timeout = aiohttp.ClientTimeout(total=timeout, sock_read=120)
 
     async def complete(self, model: str, system: str, user: str, schema: dict | None = None,
-                       max_tokens: int = 32000) -> str:
+                       max_tokens: int = 32000, images: list[bytes] | None = None) -> str:
         """Send one chat request and return the reply text. JSON mode is used when `schema` is given:
-        a JSON schema for ilmu-* models, plain JSON mode for the GLM models (which only document that)."""
+        a JSON schema for ilmu-* models, plain JSON mode for the GLM models (which only document that).
+        `images` (JPEG bytes) are attached after the text, in order."""
+        content: str | list = user
+        if images:
+            content = [{"type": "text", "text": user}] + [
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(b).decode()}}
+                for b in images]
         body = {
             "model": model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
             "max_tokens": max_tokens,
             "temperature": 0.3,
             "stream": True,

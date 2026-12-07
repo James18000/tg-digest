@@ -148,6 +148,11 @@
     <div class="feat"><div class="ic">🚦</div><b>Ranked by importance</b><p>🔴 matters to you, 🟡 worth knowing, ⚪ minor. Messages about the same thing are merged into one topic.</p></div>
     <div class="feat"><div class="ic">🔗</div><b>Jump to the source</b><p>Every item links back to the original message, so you can see the full context in one tap.</p></div>
     <div class="feat"><div class="ic">⏰</div><b>Daily digest, on time</b><p>Arrives in Saved Messages at the time you choose, in your time zone. It runs on our server, so your phone and computer can be off.</p></div>
+    <div class="feat"><div class="ic">👥</div><b>Who said what, and what they sent</b><p>A one-line recap of each person, plus the photos, videos and files they shared, forwarded right under the digest.</p></div>
+    <div class="feat"><div class="ic">🔔</div><b>Never miss your name</b><p>Messages that mention or reply to you come first. Follow people or keywords like "exam" and their messages are always listed.</p></div>
+    <div class="feat"><div class="ic">📅</div><b>Dates straight to your calendar</b><p>Deadlines and events, even from a poster photo, become one-tap calendar links, with a reminder the day before.</p></div>
+    <div class="feat"><div class="ic">💡</div><b>Ask your groups</b><p>"When is the exam?" Get an answer with links to where it was said. Back from a break? Catch up on the last 3 or 7 days.</p></div>
+    <div class="feat"><div class="ic">🗓</div><b>Weekly recap</b><p>Every Monday: the most active people, the quote of the week and the hot topics.</p></div>
     <div class="feat"><div class="ic">🌐</div><b>Any language in, your language out</b><p>Groups can be in any language. Pick your digest language right on the home page: English, Chinese, Malay, Tamil and 8 more.</p></div>
   </div>
 </div></section>
@@ -203,7 +208,7 @@
       <h3>🧩 Tech stack</h3>
       <ul>
         <li><b>Telethon</b>: connects to Telegram as you (MTProto) to read group history and post to Saved Messages</li>
-        <li><b>ILMU</b> (ilmu-mini-v3.3, by YTL AI Labs): JSON output with kind, category, importance, summary and source message IDs. All of a user's groups go in one request. <b>Google Gemini</b> takes over automatically if ILMU is unavailable</li>
+        <li><b>ILMU</b> (ilmu-glm-5.3, by YTL AI Labs): reads the chat plus a few photos and returns JSON with topics, people, calendar events and the quote of the day. All of a user's groups go in one request. <b>Google Gemini</b> takes over automatically if ILMU is unavailable</li>
         <li><b>aiohttp</b>: the website, login flows and a per-user daily scheduler in each user's own time zone</li>
         <li><b>Postgres (Neon)</b> for storage, <b>Render</b> for hosting, and a <b>GitHub Actions</b> job that wakes the server every 15 minutes</li>
         <li><b>QR login</b>: Telegram's official QR login flow, with two-step verification support</li>

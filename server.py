@@ -78,7 +78,7 @@ def model_list(main_var: str, main_default: str, backups_var: str, backups_defau
 
 ILMU_KEY = os.getenv("ILMU_API_KEY", "").strip()
 ILMU_BASE_URL = os.getenv("ILMU_BASE_URL", "").strip()
-ILMU_MODELS = model_list("ILMU_MODEL", "ilmu-mini-v3.3", "ILMU_FALLBACK_MODELS", "ilmu-glm-5.3-flash")
+ILMU_MODELS = model_list("ILMU_MODEL", "ilmu-glm-5.3", "ILMU_FALLBACK_MODELS", "ilmu-glm-5.3-flash,ilmu-mini-v3.3")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
 # Used in order when the main model is busy or out of free quota.
@@ -90,6 +90,10 @@ PORT = int(os.getenv("PORT", "8080"))
 SESSION_COOKIE, LOGIN_COOKIE = "tgd_session", "tgd_login"
 RETRY_MINUTES = 30            # a failed daily run is retried this often (until the day ends)
 MANUAL_COOLDOWN = 10 * 60     # seconds between "Run now" clicks, to protect the shared AI quota
+ASK_COOLDOWN = 60             # seconds between questions to "Ask my groups"
+CATCHUP_CHOICES = (1, 3, 7)   # days a user can catch up on with "Run now"
+MAX_WATCH = 20                # people / keywords a user can follow
+TOGGLES = ("forward_media", "read_images", "transcribe_voice", "weekly_recap")
 LOGIN_TTL = 10 * 60           # an unfinished login is dropped after this many seconds
 MAX_PENDING_LOGINS = 40
 MAX_PENDING_PER_IP = 3
@@ -128,6 +132,12 @@ def default_config(tz: str = "UTC", language: str = "English") -> dict:
         "lookback_hours": 24,
         "summary_language": language if language in digest.LANGUAGES else "English",
         "timezone": digest.valid_tz(tz),
+        "forward_media": True,      # forward the photos, videos and files people shared
+        "read_images": True,        # let the AI look at a few photos (posters, screenshots)
+        "transcribe_voice": True,   # use Telegram's voice-message transcripts
+        "weekly_recap": True,
+        "watch_people": [],
+        "watch_keywords": [],
     }
 
 
@@ -374,7 +384,7 @@ class App:
 
     # --- digest runs ---
 
-    async def run_user(self, uid: int, reason: str) -> None:
+    async def run_user(self, uid: int, reason: str, days: int = 0) -> None:
         if uid in self.running:
             return
         self.running.add(uid)
@@ -389,7 +399,7 @@ class App:
                 ok, message = False, ""
                 try:
                     async with self.telegram(user) as client:
-                        n = await digest.run_for_user(client, self.engines(), user, log)
+                        n = await digest.run_for_user(client, self.engines(), user, log, days)
                     ok, message = True, f"{n} topic(s) sent to your Saved Messages"
                     log(f"===== Done: {message} =====")
                 except NotLoggedIn:
@@ -411,7 +421,18 @@ class App:
                 def save(u):
                     # Keep progress even after an error: only groups that were really sent are marked as read.
                     u["state"] = user.get("state", {})
+                    votes = {h.get("id"): h.get("vote") for h in u.get("history", []) if h.get("vote")}
+                    for h in user.get("history", []):    # keep 👍/👎 given while the digest was running
+                        if h.get("id") in votes:
+                            h["vote"] = votes[h["id"]]
                     u["history"] = user.get("history", [])
+                    for key in ("events", "weekly"):
+                        if key in user:
+                            u[key] = user[key]
+                    st = u.setdefault("stats", {})
+                    for k, v in user.get("stats", {}).items():
+                        if k not in ("up", "down"):        # feedback counts are updated by /api/feedback
+                            st[k] = v
                     u["last_result"] = "ok" if ok else "error"
                     u["last_message"] = message
                     if ok:
@@ -486,6 +507,8 @@ class App:
             "last_result": u.get("last_result"),
             "last_message": u.get("last_message"),
             "run_wait": max(0, int(last_manual + MANUAL_COOLDOWN - time.time())),
+            "catchup_choices": list(CATCHUP_CHOICES),
+            "upcoming": [e for e in u.get("events", [])][:10],
         }
 
 
@@ -847,6 +870,20 @@ async def save_config(request, user):
             return err("Unknown time zone")
         changes["timezone"] = data["timezone"]
 
+    for key in TOGGLES:
+        if key in data:
+            changes[key] = bool(data[key])
+    for key, label in (("watch_people", "people"), ("watch_keywords", "keywords")):
+        if key in data:
+            raw = data[key]
+            items = raw.split(",") if isinstance(raw, str) else raw if isinstance(raw, list) else None
+            if items is None:
+                return err(f"Invalid list of {label}")
+            items = list(dict.fromkeys(str(x).strip()[:40] for x in items if str(x).strip()))
+            if len(items) > MAX_WATCH:
+                return err(f"You can follow up to {MAX_WATCH} {label}")
+            changes[key] = items
+
     def fn(u):
         u["config"].update(changes)
         if "groups" in changes:   # forget progress for groups that were removed
@@ -860,6 +897,13 @@ async def save_config(request, user):
 @need_user
 async def run_now(request, user):
     uid = user["id"]
+    data = await body(request)
+    try:
+        days = int(data.get("days") or 0)
+    except (TypeError, ValueError):
+        days = -1
+    if days and days not in CATCHUP_CHOICES:
+        return err("Invalid number of days")
     if user.get("status") != "active":
         return err("Your Telegram login has ended. Log in again first.")
     if not user["config"]["groups"]:
@@ -872,7 +916,8 @@ async def run_now(request, user):
     if wait > 0:
         return err(f"To share the free AI quota fairly, please wait {wait // 60 + 1} more minute(s).")
     await A.update_user(uid, lambda u: u.update(last_manual=time.time()))
-    A.tasks.append(asyncio.create_task(A.run_user(uid, "manual")))
+    reason = f"catching up on {days} day(s)" if days else "manual"
+    A.tasks.append(asyncio.create_task(A.run_user(uid, reason, days)))
     return ok()
 
 
@@ -880,6 +925,118 @@ async def run_now(request, user):
 @need_user
 async def history(request, user):
     return ok(history=user.get("history", []))
+
+
+@routes.post("/api/feedback")
+@need_user
+async def feedback(request, user):
+    """👍 / 👎 on one digest in the history (vote "" takes it back)."""
+    data = await body(request)
+    entry, vote = str(data.get("id", "")), str(data.get("vote", ""))
+    if vote not in ("up", "down", ""):
+        return err("Invalid vote")
+    found = []
+
+    def fn(u):
+        for h in u.get("history", []):
+            if h.get("id") == entry:
+                st = u.setdefault("stats", {})
+                old = h.get("vote") or ""
+                if old:
+                    st[old] = max(0, st.get(old, 0) - 1)
+                if vote:
+                    st[vote] = st.get(vote, 0) + 1
+                h["vote"] = vote or None
+                found.append(1)
+                return
+    await A.update_user(user["id"], fn)
+    return ok() if found else err("That digest is no longer in your history")
+
+
+@routes.post("/api/ask")
+@need_user
+async def ask(request, user):
+    """Answer a question from the last few days of the user's groups. The messages are read live and not stored."""
+    data = await body(request)
+    question = " ".join(str(data.get("question", "")).split())
+    if not 3 <= len(question) <= 300:
+        return err("Please type a question (up to 300 characters)")
+    try:
+        days = max(1, min(digest.MAX_CATCHUP_DAYS, int(data.get("days") or 3)))
+    except (TypeError, ValueError):
+        return err("Invalid number of days")
+    if user.get("status") != "active":
+        return err("Your Telegram login has ended. Log in again first.")
+    if not user["config"]["groups"]:
+        return err("Pick the groups to monitor under Groups first")
+    if not A.engines():
+        return err("The site has no AI API key yet")
+    wait = int((user.get("last_ask") or 0) + ASK_COOLDOWN - time.time())
+    if wait > 0:
+        return err(f"Please wait {wait} s before asking again.")
+    await A.update_user(user["id"], lambda u: u.update(last_ask=time.time()))
+    log = A.logger(user["id"], digest.user_tz(user["config"]))
+    log(f"Asking your groups: {question[:80]}")
+    try:
+        async with A.telegram(user) as client:
+            result = await digest.answer_question(client, A.engines(), user["config"], question, days, log)
+    except NotLoggedIn:
+        await A.mark_logged_out(user)
+        return err("Your Telegram login has ended. Log in again.")
+    except digest.DigestError as e:
+        return err(str(e))
+    except FloodWaitError as e:
+        return err(f"Telegram asked us to slow down (wait {e.seconds} s).")
+    await A.update_user(user["id"], lambda u: u.setdefault("stats", {}).update(
+        asks=u.get("stats", {}).get("asks", 0) + 1))
+    return ok(**result)
+
+
+STATS_CACHE: dict = {}
+
+
+async def site_stats() -> dict:
+    """Totals across all users (no names or content), cached for a minute."""
+    if STATS_CACHE.get("at", 0) > time.time() - 60:
+        return STATS_CACHE["data"]
+    totals = {"users": 0, "active": 0}
+    for uid in await A.store.user_ids():
+        u = await A.store.get_user(uid)
+        if not u:
+            continue
+        totals["users"] += 1
+        totals["active"] += u.get("status") == "active" and bool(u["config"].get("groups"))
+        for k, v in (u.get("stats") or {}).items():
+            if isinstance(v, (int, float)):
+                totals[k] = totals.get(k, 0) + v
+    STATS_CACHE.update(at=time.time(), data=totals)
+    return totals
+
+
+@routes.get("/api/stats")
+async def stats_api(_):
+    return ok(stats=await site_stats())
+
+
+@routes.get("/stats")
+async def stats_page(_):
+    t = await site_stats()
+    rated = t.get("up", 0) + t.get("down", 0)
+    rows = [("Users", t["users"]), ("Users with a daily digest", t["active"]), ("Digest runs", t.get("runs", 0)),
+            ("Group digests sent", t.get("digests", 0)), ("Topics summarized", t.get("topics", 0)),
+            ("People recapped", t.get("people", 0)), ("Photos, videos & files passed on", t.get("media", 0)),
+            ("Mentions caught", t.get("mentions", 0)), ("Calendar events found", t.get("events", 0)),
+            ("Questions asked", t.get("asks", 0)), ("👍 Helpful", t.get("up", 0)), ("👎 Not helpful", t.get("down", 0)),
+            ("Rated helpful", f"{round(100 * t.get('up', 0) / rated)}%" if rated else "–")]
+    trs = "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in rows)
+    page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<title>TG Digest · usage</title><style>body{font:16px system-ui,sans-serif;max-width:520px;margin:40px auto;"
+            "padding:0 16px;color:#1d2433}h1{font-size:22px}table{width:100%;border-collapse:collapse}"
+            "td{padding:9px 4px;border-bottom:1px solid #e3e7ee}td+td{text-align:right;font-weight:600}"
+            "p{color:#667085;font-size:14px}</style><h1>TG Digest usage</h1>"
+            f"<table>{trs}</table><p>Totals across all users, updated every minute. No names or messages are shown."
+            " <a href=/>Back to TG Digest</a></p>")
+    return web.Response(text=page, content_type="text/html")
 
 
 # ---------- start-up ----------
