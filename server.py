@@ -176,6 +176,38 @@ def friendly(e: Exception) -> str:
     return t
 
 
+def code_note(r, phone: str) -> tuple[str, str]:
+    """Where Telegram says it sent a login code, and the label for asking it another way ("" = no other way)."""
+    t = getattr(r, "type", None)
+    kind = type(t).__name__
+    if kind == "SentCodeTypeApp":
+        where = ("Telegram sent the code inside your Telegram app, not by SMS: open the chat called "
+                 "“Telegram” (blue tick) on your phone or computer.")
+    elif kind in ("SentCodeTypeSms", "SentCodeTypeFirebaseSms"):
+        where = f"Telegram sent the code by SMS to {phone}."
+    elif kind in ("SentCodeTypeSmsWord", "SentCodeTypeSmsPhrase"):
+        where = f"Telegram sent a code word by SMS to {phone}."
+    elif kind == "SentCodeTypeCall":
+        where = f"Telegram is calling {phone} to read out the code."
+    elif kind in ("SentCodeTypeFlashCall", "SentCodeTypeMissedCall"):
+        where = f"Telegram will give {phone} a missed call: the code is the last digits of the number that calls."
+    elif kind == "SentCodeTypeEmailCode":
+        where = f"Telegram sent the code to your login email ({getattr(t, 'email_pattern', '') or 'check your inbox'})."
+    elif kind == "SentCodeTypeFragmentSms":
+        where = "Telegram sent the code to your anonymous number on fragment.com."
+    else:
+        where = "Telegram sent a login code to your Telegram app (not by SMS)."
+    resend = {"CodeTypeSms": "Send it by SMS instead", "CodeTypeCall": "Get a phone call instead",
+              "CodeTypeFlashCall": "Get a missed call instead", "CodeTypeMissedCall": "Get a missed call instead",
+              "CodeTypeFragmentSms": "Send it to Fragment instead"}.get(type(getattr(r, "next_type", None)).__name__, "")
+    return where, resend
+
+
+NEEDS_EMAIL = ("Telegram wants this account to add a login email before it sends a code to a new app, which only "
+               "the official Telegram app can do. Please log in with the QR code instead.")
+NO_OTHER_WAY = "Telegram has no other way to send the code. Please log in with the QR code instead."
+
+
 def make_client(session: str = "", updates: bool = True) -> TelegramClient:
     # The device name is what users see under Telegram > Settings > Devices.
     return TelegramClient(StringSession(session), int(API_ID), API_HASH,
@@ -192,6 +224,7 @@ class Pending:
         self.client = make_client()
         self.stage = "idle"     # idle | qr_loading | qr | code_sent | need_password | done
         self.svg = self.error = self.phone = self.phone_code_hash = None
+        self.code_via = self.resend = ""   # where Telegram sent the login code, and how to ask again
         self.task: asyncio.Task | None = None
         self.user_id: int | None = None
         self.created = time.monotonic()
@@ -200,7 +233,9 @@ class Pending:
         self.stage, self.svg, self.error = "idle", None, msg
 
     def view(self) -> dict:
-        return {"stage": self.stage, "svg": self.svg if self.stage == "qr" else None, "error": self.error}
+        code = self.stage == "code_sent"
+        return {"stage": self.stage, "svg": self.svg if self.stage == "qr" else None, "error": self.error,
+                "code_via": self.code_via if code else "", "resend": self.resend if code else ""}
 
     async def close(self) -> None:
         if self.task and not self.task.done():
@@ -702,9 +737,37 @@ async def login_phone(request):
         return err("That phone number is invalid")
     except Exception as e:
         return err(f"Couldn't send the login code: {friendly(e)}")
+    kind = type(getattr(r, "type", None)).__name__
+    print(f"[login] code requested: {kind}, next {type(getattr(r, 'next_type', None)).__name__}", flush=True)
+    if kind == "SentCodeTypeSetUpEmailRequired":
+        return err(NEEDS_EMAIL)
     p.phone, p.phone_code_hash = phone, r.phone_code_hash
+    p.code_via, p.resend = code_note(r, phone)
     p.stage, p.svg, p.error = "code_sent", None, None
     return with_login_cookie(request, p)
+
+
+@routes.post("/api/login/resend")
+async def login_resend(request):
+    p = get_pending(request)
+    if not p or p.stage != "code_sent":
+        return err("This login has expired. Please start again.")
+    if not p.resend:
+        return err(NO_OTHER_WAY)
+    try:
+        r = await p.client.send_code_request(p.phone)   # asking again for the same number makes Telegram resend it
+    except Exception as e:
+        t = str(e)
+        if "SEND_CODE_UNAVAILABLE" in t:
+            p.resend = ""
+            return err(NO_OTHER_WAY)
+        if "PHONE_CODE_EXPIRED" in t:
+            return err("The code has expired. Press Back and start again.")
+        return err(f"Couldn't send the code again: {friendly(e)}")
+    print(f"[login] code resent: {type(getattr(r, 'type', None)).__name__}", flush=True)
+    p.phone_code_hash = getattr(r, "phone_code_hash", "") or p.phone_code_hash
+    p.code_via, p.resend = code_note(r, p.phone)
+    return ok()
 
 
 @routes.post("/api/login/code")
@@ -712,7 +775,9 @@ async def login_code(request):
     p = get_pending(request)
     if not p or p.stage != "code_sent":
         return err("This login has expired. Please start again.")
-    code = re.sub(r"\D", "", str((await body(request)).get("code", "")))
+    code = str((await body(request)).get("code", "")).strip()
+    if re.fullmatch(r"[\d\s-]+", code):   # "12 345" -> "12345"; a code word sent by SMS is kept as it is
+        code = re.sub(r"\D", "", code)
     try:
         await p.client.sign_in(phone=p.phone, code=code, phone_code_hash=p.phone_code_hash)
         await A.complete_login(p)

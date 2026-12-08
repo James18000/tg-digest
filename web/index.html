@@ -758,10 +758,12 @@ function renderLogin(target) {
       <button class="btn" onclick="sendPw()">Log in</button><button class="btn plain" onclick="cancelLogin()">Cancel</button></div>
       <div class="hint">It goes straight to Telegram and is never stored.</div>`;
   } else if (L.stage === "code_sent") {
-    key = "code";
-    html = `<p>We sent a login code to your Telegram app (not by SMS). Enter it here:</p>
-      <div class="row"><input type="text" id="lCode" placeholder="5-digit code" style="max-width: 200px" inputmode="numeric" autocomplete="one-time-code"><button class="btn" onclick="sendCode()">Log in</button>
-      <button class="btn plain" onclick="cancelLogin()">Back</button></div>`;
+    const via = L.code_via || "We sent a login code to your Telegram app (not by SMS).";
+    key = "code:" + via + (L.resend || "");
+    html = `<p>${esc(via)} Enter it here:</p>
+      <div class="row"><input type="text" id="lCode" placeholder="Login code" style="max-width: 200px" ${/code word/.test(via) ? "" : `inputmode="numeric"`} autocomplete="one-time-code"><button class="btn" onclick="sendCode()">Log in</button>
+      <button class="btn plain" onclick="cancelLogin()">Back</button></div>
+      <div class="hint">No code after a minute? ${L.resend ? `<a href="#" onclick="resendCode();return false">${esc(L.resend)}</a>, or ` : ""}<a href="#" onclick="startQr();return false">log in with a QR code</a> instead.</div>`;
   } else if (L.stage === "qr" || L.stage === "qr_loading") {
     key = "qr:" + (L.svg ? L.svg.length + L.svg.slice(-80) : "loading");
     html = `<div class="qr"><div class="box">${L.svg || "Generating…"}</div>
@@ -788,6 +790,7 @@ const startQr = () => act(() => api("/api/login/qr", { timezone: DEVICE_TZ, lang
 const cancelLogin = () => act(() => api("/api/login/cancel", {}));
 const sendPhone = () => act(() => api("/api/login/phone", { phone: $("lPhone").value, timezone: DEVICE_TZ, language: BROWSER_LANG }));
 const sendCode = () => act(() => api("/api/login/code", { code: $("lCode").value }));
+const resendCode = () => act(() => api("/api/login/resend", {}));
 const sendPw = () => act(() => api("/api/login/password", { password: $("lPw").value }));
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
